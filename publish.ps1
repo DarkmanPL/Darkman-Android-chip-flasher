@@ -12,5 +12,5 @@ $apk="dist/Darkman-Flash-$version.apk"
 if(!(Test-Path $apk)){throw 'Missing reviewed APK'}
 $checksum="dist/SHA256-$version.txt"
 "$((Get-FileHash $apk).Hash)  $([IO.Path]::GetFileName($apk))" | Set-Content $checksum -Encoding ascii
-& $gh release create $tag $apk $checksum --repo $Repository --verify-tag --prerelease --title "Darkman Flash $version" --notes "Automatic ESP boot, selectable offline firmware, session logs and descriptive backup names. Experimental Android UART programmer. Read the tagged README before flashing. Verify SHA-256 and export a backup before writing."
+& $gh release create $tag $apk $checksum --repo $Repository --verify-tag --prerelease --title "Darkman Flash $version" --notes "ARM64 only. Chronological logs with pause and resume, backup renaming and 33 experimental target profiles. Extended drivers require a separately built protocol pack. Hardware validation pending. Read the tagged README before flashing. Verify SHA-256 and export a backup before writing."
 & $gh release view $tag --repo $Repository --json url,assets --jq '{url, files: [.assets[].name]}'

@@ -7,3 +7,9 @@ local.properties
 *.keystore
 dist/
 *.idsig
+
+engine/bin/
+engine/obj/
+*.dmpack
+tests/bin/
+tests/obj/

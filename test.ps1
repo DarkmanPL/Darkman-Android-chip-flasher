@@ -22,5 +22,5 @@ foreach ($line in Get-Content app/src/main/assets/releases.txt){
     if((Get-FileHash $file).Hash -ne $hash){throw "Invalid release file"}
 }
 $src='app/src/main/java/io/darkman/flash'
-javac --release 17 -encoding UTF-8 -cp $api -d $testDir "$src/Catalog.java" "$src/Boot.java" "$src/Firmware.java" "$src/Target.java" "$src/Beken.java" "$src/Esp.java" tests/Checks.java
+javac --release 17 -encoding UTF-8 -cp $api -d $testDir "$src/Filesafe.java" "$src/Catalog.java" "$src/Boot.java" "$src/Firmware.java" "$src/Target.java" "$src/Beken.java" "$src/Esp.java" tests/Checks.java
 java -cp "$testDir;$api" io.darkman.flash.Checks

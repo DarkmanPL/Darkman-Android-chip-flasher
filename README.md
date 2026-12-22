@@ -1,12 +1,32 @@
 # Darkman Flash
 
-**Author — Darkman** · Android 8.0+ · USB OTG · 0.2.0-alpha · English
+**Author — Darkman** · Android 8.0+ ARM64 · USB OTG · 0.3.0-alpha · English
 
 Flash, inspect and back up ESP and Beken boards from an Android phone. This experimental build supports CH340, CP210x and Espressif USB Serial/JTAG. Test on a spare low-voltage board before working on an installed device.
 
 ## Install
 
 Download the versioned APK from **Releases**. Verify its SHA-256 against the matching release checksum before installation. Alpha builds use a local test certificate. Export backups before uninstalling or switching signing keys.
+
+## Extended profiles (experimental)
+
+The public APK includes the original ESP and automatic Beken drivers. The other 33 entries in **Flash** require a separate protocol pack. The [upstream source](https://github.com/openshwprojects/BK7231GUIFlashTool/tree/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f) has no clear redistribution licence for the complete package, so its drivers and loaders are excluded from the release. Review upstream terms before use.
+
+1. On Windows with PowerShell 7.3+ and .NET SDK 8.0.416 run `./engine/pack.ps1` from the tagged checkout. It downloads the pinned source, checks its hash, builds the drivers, runs desktop tests and checks the resulting assembly digest.
+2. Transfer `dist/Darkman-0.3.dmpack` to Android and use **Files → Import protocol pack**. Alternatively build a personal APK with `./build.ps1 -LocalPack` after generating the pack.
+3. Run **Files → Check installed drivers**. This checks driver loading only. Android USB transfers and the ARM64 runtime still need hardware testing.
+4. Select the exact profile manually. Follow the board's download procedure before each operation. Read twice and compare exported backups before erasing or writing. Use only a matching platform image at the correct offset. Extended profiles do not inherit automatic backup, chip matching or restore guarantees from the built-in drivers. Erase may destroy boot and calibration data.
+
+| Interface | Profiles |
+| --- | --- |
+| Beken UART | BK7231M, BK7231N (T2, T34, BL2028N), BK7231T, BK7231U, BK7236 (T3), BK7238 (T1), BK7239N, BK7252, BK7252N (T4), BK7258 (T5) |
+| CH341A SPI | Generic SPI and Beken SPI (D2 for CEN). Requires SPI mode 1a86:5512. CH340 UART cannot perform SPI transfers. |
+| Bouffalo Lab | BL602, BL616/BL618, BL702 |
+| ESWIN, Transa, GigaDevice, Lightning Semi, RDA | ECR6600, TR6260, GD32VW553, LN882H, LN8825, RDA5981 |
+| Realtek | RTL8196C, RTL8710B, RTL8720DN, RTL87X0C, RTL8721DA, RTL8720E |
+| WinnerMicro | W600 (write and erase only), W800/W803 |
+| XRadio | XR806, XR809, XR872 (XF16) |
+| ALi | M3801 classic (4 MiB read, .maincode.bin write, no standalone erase) |
 
 ## Offline firmware
 
@@ -20,7 +40,7 @@ Open **Flash → Manage offline firmware**. Select individual images or the enti
 
 Images come from the original projects. The app checks pinned SHA-256 digests on download and before installation. Reopen **Flash** to choose a saved version or a local BIN/UF2. The chip is checked again before writing.
 
-## First connection
+## First connection with built-in drivers
 
 1. Disconnect mains completely. Never connect UART to an energised mains product. Use a stable isolated 3.3 V supply and 3.3 V UART logic. Cross RX and TX and connect ground. Avoid powering a module from two sources.
 2. Select the family in **Flash**. Automatic ESP download mode uses [DTR/RTS](https://docs.espressif.com/projects/esptool/en/latest/esp32c3/advanced-topics/boot-mode-selection.html) on supported bridges or the native Espressif USB Serial/JTAG sequence. Boards without boot wiring need manual mode. For UART0 hold BOOT through reset and release BOOT. If USB disconnects during reset, reconnect, disable automatic mode and retry with manual BOOT. For Beken use UART1 and briefly ground CEN during connection.
@@ -30,11 +50,11 @@ Images come from the original projects. The app checks pinned SHA-256 digests on
 
 ## Privacy and diagnostics
 
-Open **Logs** during downloads or UART operations to see progress, checked responses and verification results. The latest 300 events stay in memory for this session. Logs omit raw payloads and target MACs. No analytics. Network access is used for firmware downloads. The app does not upload backups.
+Open **Logs** during downloads or UART operations to see progress, checked responses and verification results. Entries appear oldest first. Scroll up to pause automatic scrolling and tap ↓ to resume at the newest entry. The latest 300 events stay in memory for this session. Logs omit raw payloads and target MACs. No analytics. Network access is used for firmware downloads. The app does not upload backups.
 
-New backup names include chip, coverage, target MAC when readable and local date/time. The display uses HH:mm and the filename uses HH-mm. Repeated reads within one minute get a numeric suffix. Older digest-named backups remain readable. Exported names identify the target and contents may include credentials. Never post them in issues.
+New backup names include chip, coverage, target MAC when readable and local date/time. Names use YYYY-MM-DD_HH-mm. Use **Files → Rename** to change a stored backup name. Exported copies keep their previous names. Repeated reads within one minute get a numeric suffix. Older digest-named backups remain readable. Exported names identify the target and contents may include credentials. Never post them in issues.
 
-## Compatibility and limitations
+## Built-in driver compatibility and limitations
 
 | Family | Input | Backup and erase |
 | --- | --- | --- |
@@ -51,7 +71,7 @@ New backup names include chip, coverage, target MAC when readable and local date
 
 ## Build and verification
 
-Open the project in Android Studio with JDK 17+, Android platform 35 and Build Tools 35.0.0. The Gradle project uses AGP 8.9.2 and Gradle 8.11.1. Run `gradlew.bat :app:assembleDebug` on Windows.
+Run `./engine/prepare.ps1 -Jdk $env:JAVA_HOME` to prepare the ARM64 bridge and .NET runtime before opening the project in Android Studio with JDK 17+, Android platform 35 and Build Tools 35.0.0. The Gradle project uses AGP 8.9.2 and Gradle 8.11.1. Run `gradlew.bat :app:assembleDebug` on Windows.
 
 For the standalone Windows build set JAVA_HOME and ANDROID_HOME in PowerShell 7. Run `./test.ps1` to validate all 18 fixtures and exercise parsers, reset sequences and simulated UART exchanges. Run `./build.ps1` to compile with javac, aapt2 and D8, align and test-sign the APK and verify the package. Local tool directories under .build are selected when available. Hardware validation of automatic reset and writing is pending.
 

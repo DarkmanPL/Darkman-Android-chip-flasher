@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>Darkman</RootNamespace>
+    <P>../.build/BK7231GUIFlashTool/BK7231Flasher</P>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(P)/Flashers/*.cs" Exclude="$(P)/Flashers/ESPFlasher.cs;$(P)/Flashers/MT7687Flasher.cs;$(P)/Flashers/OPLFlasher.cs;$(P)/Flashers/FlasherFactory.cs"/>
+    <Compile Include="$(P)/Helpers/ILogListener.cs;$(P)/Helpers/FLoaders.cs;$(P)/Helpers/Rand.cs;$(P)/Helpers/BitUtils.cs;$(P)/Helpers/Colors.cs"/>
+    <Compile Include="$(P)/Misc/*FlashList.cs;$(P)/Misc/BL602Utils.cs;$(P)/Misc/OBKFlashLayout.cs;$(P)/Misc/SPIFlashInfoList.cs;$(P)/Misc/RomReadCatalog.cs"/>
+    <Compile Include="$(P)/Utils/Xmodem.cs;$(P)/Utils/CRC.cs;$(P)/Utils/MiscUtils.cs;$(P)/Utils/RFPartitionUtil.cs;$(P)/Utils/EasyFlash.cs"/>
+    <EmbeddedResource Include="$(P)/Floaders/*.bin" Exclude="$(P)/Floaders/MT*;$(P)/Floaders/OPL*;$(P)/Floaders/BK7231*">
+      <LogicalName>Loaders.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

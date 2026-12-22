@@ -70,7 +70,12 @@ class Checks {
             parse(c.chip,c.chip.startsWith("bk")?2<<20:4<<20,c.name,d);
             System.out.println(c+" OK");
         }
-        check(backupBase("esp32c3",0,"MAC-unavailable",java.time.LocalDateTime.of(2026,1,1,0,9)).equals("ESP32-C3_full_MAC-unavailable_2026-01-01 00-09"),"Backup formatting");
+        check(backupBase("esp32c3",0,"MAC-unavailable",java.time.LocalDateTime.of(2026,1,1,0,9)).equals("ESP32-C3_full_MAC-unavailable_2026-01-01_00-09"),"Backup formatting");
+        check(Filesafe.name("My lab backup.bin").equals("My_lab_backup.bin"),"Rename");
+        check(Filesafe.originalMac("chip_full_XXXXXXXXXXXX_2026-01-01_00-00.bin").equals("MAC-unavailable"),"Missing MAC");
+        for(String bad:new String[]{"../hidden","/path","aux","x\\y","a..b","",":test"}){
+            try{Filesafe.name(bad);throw new AssertionError("Unsafe filename");}catch(IOException expected){}
+        }
         class Lines implements Boot.Lines {
             StringBuilder seq=new StringBuilder();
             public void dtr(boolean v){seq.append(v?"D":"d");}
