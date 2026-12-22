@@ -1,0 +1,9 @@
+https://github.com/arendst/Tasmota/releases/download/v16.1.0/tasmota.bin 4f07822ae54bf7acc1482f9858c7005d88aef01f4b6d514d74b294481999a170
+https://github.com/arendst/Tasmota/releases/download/v16.1.0/tasmota32.factory.bin 3a41b7aa509979882ffba406a9576b1cbe390a4ed3799609d3a086c0fb87749f
+https://github.com/arendst/Tasmota/releases/download/v16.1.0/tasmota32c3.factory.bin 149416864f7d26351edf16def9a05992ea09339e46f9dfe01b02719e50b8a02b
+https://github.com/arendst/Tasmota/releases/download/v16.1.0/tasmota32c6.factory.bin eadba185e0cd1b672aa775d664d3420bcbb2fb420027256d31bd015bebd8e388
+https://github.com/arendst/Tasmota/releases/download/v16.1.0/tasmota32s2.factory.bin 0005ceef10d678bd90aea3553105d953bde72c22edfad016264ea27fd5be3869
+https://github.com/arendst/Tasmota/releases/download/v16.1.0/tasmota32s3.factory.bin 35c5a68ae79faaf1cbcb45762b0e1a5d716764cfa5b684d51932aae2d55188f3
+https://github.com/openshwprojects/OpenBK7231T_App/releases/download/1.18.329/OpenBK7231N_UA_1.18.329.bin f67e482abbec57f3dc0544b087100e90ce984fe1d783292e070d3bb179f93571
+https://github.com/openshwprojects/OpenBK7231T_App/releases/download/1.18.329/OpenBK7231T_UA_1.18.329.bin 2ad0bfcd28a410e1ed9a0302306f2e41d344b50538ee292027c7927fb8cb9bc5
+https://github.com/openshwprojects/OpenBK7231T_App/releases/download/1.18.329/OpenBK7238_UA_1.18.329.bin 386702ac13ea8edf0b3f45b799d5bec5916f8673737dff042a573e1e78390788

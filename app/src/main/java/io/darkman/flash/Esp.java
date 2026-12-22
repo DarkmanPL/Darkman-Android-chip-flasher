@@ -46,6 +46,8 @@ final class Esp extends Target {
             check((le(d,2)&65535)==d.length-8,"Incomplete reply");
             int status=op==20?d.length-4:8;
             check(d[status]==0,"ESP command 0x"+Integer.toHexString(op)+" rejected");
+            if(op==8||op==20||op==6||op==2||op==4||op==208||op==210)
+                link.event("ESP reply 0x"+Integer.toHexString(op)+" · OK ("+d.length+" bytes)");
             return d;
         }
     }
@@ -90,6 +92,15 @@ final class Esp extends Target {
             int p=((reg(0x60007054)>>>3)&3)|((reg(0x60007058)>>>17)&4);
             if(p>0&&p<=4)psram=new int[]{0,8,2,16,4}[p]+" MiB embedded";
         }
+        if(chip.equals("esp32c3"))psram="N/A";
+        if(chip.equals("esp8266")){
+            int a=reg(0x3ff00050),b=reg(0x3ff00054),oui=reg(0x3ff0005c)&0xffffff;
+            if(oui==0)oui=((b>>>16)&255)==0?0x18fe34:((b>>>16)&255)==1?0xacd074:0;
+            if(oui!=0)mac=formatMac(((long)oui<<24)|((b&65535)<<8)|(a>>>24));
+        }else{
+            int base=new int[]{0,0x3ff5a004,0x3f41a044,0x60007044,0x60008844,0x600b0844}[idx(chip)];
+            mac=formatMac((reg(base)&0xffffffffL)|((reg(base+4)&65535L)<<32));
+        }
         JSONObject stub=new JSONObject(new String(link.stub(chip),StandardCharsets.UTF_8));
         for(String section:new String[]{"text","data"}){
             byte[] mem=Base64.getDecoder().decode(stub.getString(section));
@@ -100,6 +111,7 @@ final class Esp extends Target {
         cmd(6,0,stub.getInt("entry"));
         check(Arrays.equals(frame(until(4000)),bytes(79,72,65,73)),"RAM loader did not start");
         if(!chip.equals("esp8266"))cmd(13,0);
+        link.event("RAM loader ready · reading flash ID");
         int mid=flashId();
         capacity((mid>>>16)&255);
         cmd(11,0,size,65536,4096,256,65535);

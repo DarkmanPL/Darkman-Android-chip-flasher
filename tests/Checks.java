@@ -62,6 +62,24 @@ class Checks {
             if(bk){d[508]=0;reject(chip,d);}
             else{d[chip.equals("esp8266")?24:66000]^=1;reject(chip,d);}
         }
+        List<Catalog> catalog=Catalog.read(new File(".build"),new FileInputStream("app/src/main/assets/starters.properties"),new FileInputStream("app/src/main/assets/releases.txt"));
+        check(catalog.size()==18,"Missing firmware");
+        for(Catalog c:catalog.subList(9,18)){
+            byte[] d=Files.readAllBytes(Paths.get(".build",c.name));
+            check(sha(d).equals(c.hash),"Release mismatch");
+            parse(c.chip,c.chip.startsWith("bk")?2<<20:4<<20,c.name,d);
+            System.out.println(c+" OK");
+        }
+        check(backupBase("esp32c3",0,"MAC-unavailable",java.time.LocalDateTime.of(2026,1,1,0,9)).equals("ESP32-C3_full_MAC-unavailable_2026-01-01 00-09"),"Backup formatting");
+        class Lines implements Boot.Lines {
+            StringBuilder seq=new StringBuilder();
+            public void dtr(boolean v){seq.append(v?"D":"d");}
+            public void rts(boolean v){seq.append(v?"R":"r");}
+            public void waitMs(int ms){}
+        }
+        Lines classic=new Lines(),nativeUsb=new Lines();
+        Boot.enter(classic,false);Boot.enter(nativeUsb,true);
+        check(classic.seq.toString().equals("dRDrd")&&nativeUsb.seq.toString().equals("rdDrRdRdr"),"Boot sequence");
         String report=pins("{\"rl1_pin\": 26,\"bt1_pin\":\"P6\",\"wifi_password\":\"private\"}".getBytes());
         check(report.contains("P26")&&report.contains("P6")&&!report.contains("private"),"Pins");
         byte[] cfg=new byte[3584];cfg[0]=67;cfg[1]=70;cfg[2]=71;cfg[4]=4;cfg[0x33e+7]=1;cfg[0x35e+7]=3;

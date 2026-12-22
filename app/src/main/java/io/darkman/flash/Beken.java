@@ -24,6 +24,7 @@ final class Beken extends Target {
         byte[] data=new byte[count];
         for(int i=0;i<count;i++)data[i]=(byte)link.next(deadline);
         if(extended||cmd==0)check(data[0]==0,"Beken command failed. Check flash protection and wiring.");
+        if(!extended||cmd==14)link.event("Beken reply 0x"+Integer.toHexString(cmd)+" · OK ("+count+" bytes)");
         return data;
     }
     void sync()throws Exception{
@@ -71,6 +72,17 @@ final class Beken extends Target {
         check((int)crc.getValue()==reported,"Backup CRC mismatch. No changes made.");
         sync();
         return result;
+    }
+    void readMac(byte[] data,int start){
+        int offset=(chip.equals("bk7231n")?0x1d0000:0x1e0000)-start;
+        for(int p:new int[]{offset,offset+0x3000}){
+            if(p>=0&&p+42<=data.length&&le(data,p)==0x00564c54){
+                long n=0;
+                for(int i=0;i<6;i++)n=(n<<8)|(data[p+36+i]&255);
+                mac=formatMac(n);
+            }
+            if(!chip.equals("bk7238")||!mac.equals("MAC-unavailable"))break;
+        }
     }
     void blank(int addr)throws Exception{
         check(addr>=APP&&addr<END,"Protected partition");
