@@ -1,12 +1,16 @@
 # Darkman Android chip flasher
 
-**Author — Darkman** · Android 8.0+ ARM64 · USB OTG · v2026-12-22.1 beta · English
+**Author — Darkman** · Android 8.0+ ARM64 · USB OTG · English
 
 Flash, inspect and back up ESP and Beken boards from an Android phone. This experimental build supports CH340, CP210x and Espressif USB Serial/JTAG. Test on a spare low-voltage board before working on an installed device.
 
+This application is developed as needed with the help of AI tools. It has not been fully tested. [Feedback and bug reports](https://github.com/DarkmanPL/Darkman-Android-chip-flasher/issues) and contributions are welcome. Never attach raw firmware dumps or credentials.
+
+The optional drivers build on [BK7231GUIFlashTool by openshwprojects](https://github.com/openshwprojects/BK7231GUIFlashTool/releases/tag/v396). Its desktop tool also informed the flashing workflow and Tuya pin naming. See the [source credits](app/src/main/assets/SOURCES.txt) and **Guide → Open source licenses** for component details.
+
 ## Install
 
-Download the versioned APK from **Releases**. Verify its SHA-256 against the matching release checksum before installation. Beta builds use a local test certificate. Export backups before uninstalling or switching signing keys.
+Download the versioned APK from [Releases](https://github.com/DarkmanPL/Darkman-Android-chip-flasher/releases). Verify its SHA-256 against the matching release checksum before installation. Builds use a local test certificate. Export backups before uninstalling or switching signing keys.
 
 **Package change** — Android installs `pl.darkman.flasher` alongside the old app. Export old backups before uninstalling. Private files, restore metadata and settings do not migrate automatically.
 
@@ -16,7 +20,7 @@ Each backup has a row of actions for Restore/Upload, Rename, Export, Share and D
 
 ## Guide and pinouts
 
-Select a module in **Guide → Module pinouts** and pinch to zoom. The app includes 55 offline diagrams. Match the exact board, orientation and revision before wiring. Header names describe connections and do not guarantee that each GPIO is available to applications.
+Select a module in **Pinouts → Module pinouts**. Tap the image to enlarge it, then pinch to zoom or drag to pan. The app includes 55 offline diagrams. Match the exact board, orientation and revision before wiring. Header names describe connections and do not guarantee that each GPIO is available to applications.
 
 - 49 board SVGs from [LibreTiny](https://docs.libretiny.eu/boards/), including [WB3S](https://docs.libretiny.eu/boards/wb3s/) and [CB3S](https://docs.libretiny.eu/boards/cb3s/). MIT notice in app/src/main/assets/LIBRETINY-LICENSE.txt.
 - ESP header diagrams based on [Ai-Thinker](https://docs.ai-thinker.com/_media/esp8266/esp8266_series_modules_user_manual_en.pdf), [ESP32-C3 Super Mini](https://www.th3dstudio.com/wp-content/uploads/2024/05/ESP32-C3-SuperMini-datasheet.pdf), [ESP32-C3-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) and [ESP32-S3-DevKitC-1 v1.1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html).
@@ -28,7 +32,7 @@ The public APK includes the original ESP and automatic Beken drivers. The other 
 The **Guide** links to the [driver source archive](https://codeload.github.com/openshwprojects/BK7231GUIFlashTool/zip/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f). The ZIP itself cannot be imported. A personal build with embedded drivers also offers **Save included driver pack**.
 
 1. On Windows with PowerShell 7.3+ and .NET SDK 8.0.416 run `./engine/pack.ps1` from the tagged checkout. It downloads the pinned source, checks its hash, builds the drivers, runs desktop tests and checks the resulting assembly digest.
-2. Transfer `dist/Darkman-v2026-12-22.1.dmpack` to Android and use **Files → Import protocol pack**. Alternatively build a personal APK with `./build.ps1 -LocalPack` after generating the pack.
+2. Transfer `dist/Darkman-drivers.dmpack` to Android and use **Files → Import protocol pack**. Alternatively build a personal APK with `./build.ps1 -LocalPack` after generating the pack.
 3. Run **Files → Check installed drivers**. This checks driver loading only. Android USB transfers and the ARM64 runtime still need hardware testing.
 4. Select the exact profile manually. Follow the board's download procedure before each operation. Read twice and compare exported backups before erasing or writing. Use only a matching platform image at the correct offset. Extended profiles do not inherit automatic backup, chip matching or restore guarantees from the built-in drivers. Erase may destroy boot and calibration data.
 
@@ -47,11 +51,7 @@ The **Guide** links to the [driver source archive](https://codeload.github.com/o
 
 Open **Flash → Manage offline firmware**. Select individual images or the entire catalogue. **Download to app** keeps verified images in private storage. **Save to app + choose folder** also writes user-visible copies through the Android folder picker. Select an existing saved item again to export it without downloading it again. Earlier ESPHome cache entries with matching hashes remain usable.
 
-| Project | Version | Images |
-| --- | --- | --- |
-| [ESPHome Web](https://github.com/esphome/firmware/tree/26.9.2/esphome-web) | 26.9.2 | All nine targets |
-| [Tasmota](https://github.com/arendst/Tasmota/releases/tag/v16.1.0) | 16.1.0 | ESP8266 and five ESP32 targets |
-| [OpenBeken](https://github.com/openshwprojects/OpenBK7231T_App/releases/tag/1.18.329) | 1.18.329 | BK7231N, BK7231T and BK7238 |
+The catalogue lists available versions of [ESPHome Web](https://github.com/esphome/firmware), [Tasmota](https://github.com/arendst/Tasmota) and [OpenBeken](https://github.com/openshwprojects/OpenBK7231T_App) before download.
 
 Images come from the original projects. The app checks pinned SHA-256 digests on download and before installation. Reopen **Flash** to choose a saved version or a local BIN/UF2. The chip is checked again before writing.
 
@@ -82,7 +82,9 @@ New backup names include chip, coverage, target MAC when readable and local date
 - Use only trusted UART binaries for your exact board. Do not use OTA images, secure boot or encrypted flash devices. ESP8266 validation covers the initial boot image. Verification compares written bytes. It does not prove that the application boots.
 - A backup is saved automatically before destructive actions. Restore from the app library only to the same module. New ESP backups with readable MACs are checked against the target. Beken, legacy and unavailable-MAC cases require manual identity checks. External exports are for safekeeping and inspection. Uninstalling clears private copies.
 - JEDEC flash identification reports up to 16 MiB. BK7231T uses its bootloader profile. 1 MiB equals 1024 KiB. SRAM figures are nominal. Embedded PSRAM detection covers known S2 and S3 eFuse values. External PSRAM and free heap require runtime diagnostics.
-- Pin inspection supports signed CRC-8 OpenBeken CFG v1–4 and readable Tuya-style assignments. Verify results against the board, including active levels. Encrypted Tuya settings, complete schema conversion and SPI recovery are outside this beta.
+## Pin inspector
+
+Use **Files → Inspect pins** on a saved backup or **Pinouts → Open backup or JSON**. The inspector reads checksummed OpenBeken CFG data and searches original Tuya dumps for readable pin records, including nested, escaped and UTF-16LE settings. It labels supported functions and channel numbers. Multiple records may reflect earlier configurations. Check assignments and active levels against the PCB. Encrypted records require a readable configuration export. This does not implement every desktop extractor format.
 
 ## Build and verification
 
@@ -92,11 +94,15 @@ For the standalone Windows build set JAVA_HOME and ANDROID_HOME in PowerShell 7.
 
 ## Releases
 
-After reviewing the build and source, commit the source and push a matching vYYYY-MM-DD.N tag, incrementing N for each release on the same date. Run `./publish.ps1 -Repository owner/repository` from that clean checkout with an authenticated GitHub CLI. Only the versioned APK and checksum are attached to the prerelease. Keep the signing key private. Use a permanent release key before stable distribution.
+After reviewing the build and source, commit the source and push a matching vYYYY-MM-DD.N tag, incrementing N for each release on the same date. Run `./publish.ps1 -Repository owner/repository` from that clean checkout with an authenticated GitHub CLI. Only the public APK and checksum are attached to the release. Keep the signing key private. Use a permanent release key before stable distribution.
 
 ## Components and references
 
+- [BK7231GUIFlashTool](https://github.com/openshwprojects/BK7231GUIFlashTool) supplies protocol sources and loaders for the optional local pack. The referenced upstream release and the pinned build revision are distinct. See `engine/pack.ps1` for the exact revision.
+- [.NET runtime](https://github.com/dotnet/runtime) provides the managed driver runtime. Its license and third-party notices ship in the APK. [Zig](https://ziglang.org/) compiles the JNI bridge.
+- [resvg-js](https://github.com/thx/resvg-js) renders the bundled PNGs during development. Run `node tools/render-pinouts.cjs` with that package installed after changing SVG sources. The app uses the checked-in catalogue and images offline.
+
 - [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android/tree/18be5076eac9609e05fc6f8eb8364c4c97a34695), MIT. Vendored Java sources with AndroidX IntDef and debug build flag references removed. Licence in app/src/main/assets/USB-LICENSE.txt.
-- [Espressif flasher stub v2.2.0](https://github.com/espressif/esp-flasher-stub/releases/tag/v2.2.0), MIT option. Six JSON RAM loaders from esptool. Licence in app/src/main/assets/STUB-LICENSE.txt.
+- [Espressif flasher stub](https://github.com/espressif/esp-flasher-stub), MIT option. Six JSON RAM loaders from esptool. Licence in app/src/main/assets/STUB-LICENSE.txt.
 - [LibreTiny Beken reference](https://docs.libretiny.eu/docs/platform/beken-72xx/), [esptool](https://github.com/espressif/esptool), [bk7231tools](https://github.com/tuya-cloudcutter/bk7231tools), [BK7231GUIFlashTool](https://github.com/openshwprojects/BK7231GUIFlashTool) and [Tasmota flashing guide](https://tasmota.github.io/docs/Getting-Started/).
 - Gradle wrapper distributed under the Apache License 2.0. Third-party components retain their respective licences.

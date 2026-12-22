@@ -19,5 +19,5 @@ Copy-Item tests/*.cs,tests/*.csproj "$work/tests"
 $file="$work/engine/bin/Release/net8.0/Engine.dll"
 $hash=[regex]::Match((Get-Content app/src/main/java/io/darkman/flash/Extended.java -Raw),'DIGEST="([0-9a-f]{64})"').Groups[1].Value
 if((Get-FileHash $file).Hash -ne $hash){throw "Build did not match the reviewed driver assembly. $((Get-FileHash $file).Hash)"}
-Copy-Item $file dist/Darkman-v2026-12-22.1.dmpack
-Get-FileHash dist/Darkman-v2026-12-22.1.dmpack
+Copy-Item $file dist/Darkman-drivers.dmpack
+Get-FileHash dist/Darkman-drivers.dmpack

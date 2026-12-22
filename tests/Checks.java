@@ -85,6 +85,16 @@ class Checks {
         Lines classic=new Lines(),nativeUsb=new Lines();
         Boot.enter(classic,false);Boot.enter(nativeUsb,true);
         check(classic.seq.toString().equals("dRDrd")&&nativeUsb.seq.toString().equals("rdDrRdRdr"),"Boot sequence");
+        byte[] factory=new byte[131072];
+        Arrays.fill(factory,(byte)255);
+        byte[] records="{\"rl2_pin\":26,\"bt2_pin\":\"GPIO_6\",\"netled_pin\":9,\"cf1_pin\":7,\"buzzer_io\":8,\"bt3_pin\":255}".getBytes();
+        System.arraycopy(records,0,factory,65533,records.length);
+        String parsed=pins(factory);
+        check(parsed.contains("P26  →  Relay  ·  CH 2")&&parsed.contains("P6  →  Button")&&parsed.contains("Wi-Fi LED")&&parsed.contains("Meter CF1")&&parsed.contains("Buzzer")&&!parsed.contains("P255"),"Tuya record in binary");
+        check(pins("{\\\"rl1_pin\\\":24}".getBytes()).contains("P24"),"Escaped configuration");
+        check(pins("{\"led2\":{\"pin\":12}}".getBytes()).contains("P12  →  LED"),"Nested GPIO");
+        check(pins("i2c_scl_pin=14".getBytes(java.nio.charset.StandardCharsets.UTF_16LE)).contains("P14"),"Wide config");
+        check(!pins("rl1_pin=128;bt2_pin=4x;led_pin=-1".getBytes()).contains("→"),"Bad values");
         String report=pins("{\"rl1_pin\": 26,\"bt1_pin\":\"P6\",\"wifi_password\":\"private\"}".getBytes());
         check(report.contains("P26")&&report.contains("P6")&&!report.contains("private"),"Pins");
         byte[] cfg=new byte[3584];cfg[0]=67;cfg[1]=70;cfg[2]=71;cfg[4]=4;cfg[0x33e+7]=1;cfg[0x35e+7]=3;

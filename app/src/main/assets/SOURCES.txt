@@ -1,0 +1,37 @@
+Darkman Android chip flasher
+Author — Darkman
+
+Developed as needed with the help of AI tools. The app has not been fully tested. Feedback, bug reports and fixes are welcome.
+https://github.com/DarkmanPL/Darkman-Android-chip-flasher
+
+BK7231GUIFlashTool by openshwprojects and contributors
+https://github.com/openshwprojects/BK7231GUIFlashTool
+https://github.com/openshwprojects/BK7231GUIFlashTool/releases/tag/v396
+Reference for flashing workflows and Tuya pin naming. The optional protocol pack compiles upstream drivers and RAM loaders from the revision pinned in engine/pack.ps1. The linked release illustrates the upstream project. The Android UI, USB bridge and readable pin inspector are separate implementations. No blanket redistribution licence was identified for the upstream project. Its code and loaders are excluded from the public APK.
+
+USB transport
+https://github.com/mik3y/usb-serial-for-android
+Modified Java sources, MIT. See USB serial.
+
+Espressif RAM loaders
+https://github.com/espressif/esp-flasher-stub
+https://github.com/espressif/esptool
+Stub binaries under the MIT option. See Espressif RAM loaders.
+
+Module diagrams and Beken references
+https://github.com/libretiny-eu/libretiny
+https://docs.libretiny.eu/boards/
+LibreTiny drawings, MIT. See LibreTiny pinouts.
+ESP header maps based on Ai-Thinker and Espressif documentation and the Super Mini board reference listed in the README. PNGs rendered at development time with resvg-js.
+https://github.com/thx/resvg-js
+https://github.com/tuya-cloudcutter/bk7231tools
+
+Managed runtime
+https://github.com/dotnet/runtime
+See .NET runtime and .NET notices.
+
+Firmware download providers
+https://github.com/esphome/firmware
+https://github.com/arendst/Tasmota
+https://github.com/openshwprojects/OpenBK7231T_App
+Firmware is downloaded separately and remains subject to each project's terms.

@@ -111,7 +111,43 @@ final class Firmware {
         check(high==0x118f70&&le(app,high-102)==0x004c4252,"Missing LibreTiny RBL trailer");
         return Arrays.copyOf(app,high);
     }
-    static final Pattern PIN=Pattern.compile("(?i)[\"']?((?:[a-z0-9_]{0,24}_pin(?:_?\\d{1,2})?|(?:relay|led|button|btn|switch|pwm|rl|bt|ch|i2c_sda|i2c_scl|uart_tx|uart_rx)_?\\d{0,2}))[\"']?\\s*[:=]\\s*[\"']?(?:GPIO|P)?(\\d{1,2})(?!\\d)");
+    // Limit records and key lengths. Never include arbitrary configuration values in the report.
+    static final String FUNCTION="(?:relay|led|button|btn|switch|pwm|rl|bt|ch|i2c_sda|i2c_scl|uart_tx|uart_rx|wfst|netled|net_bt|wifi_led|status_led|buzzer_io|remote_io|samp|cf1?|sel|one_wire|pirin|pirsense|reset|backlight|log_rx|log_tx|r|g|b|c|w)";
+    static final Pattern PIN=Pattern.compile("(?i)(?<![a-z0-9_])("+FUNCTION+"_?\\d{0,2}(?:_pin(?:_?\\d{1,2})?)?|[a-z][a-z0-9_]{0,23}_pin(?:_?\\d{1,2})?)"
+        +"[\"']?\\s{0,12}[:=]\\s{0,12}[\"']?(?:GPIO_?|P)?(\\d{1,2})(?=[\"'\\s,;}\\]\\x00\\xff]|$)");
+    static final Pattern NESTED=Pattern.compile("(?i)[\"']("+FUNCTION+"_?\\d{0,2})[\"']\\s*:\\s*\\{[^{}]{0,160}?[\"'](?:pin|gpio)[\"']\\s*:\\s*[\"']?(?:GPIO_?|P)?(\\d{1,2})(?=[\"'\\s,}])");
+    static final Pattern CHANNEL=Pattern.compile("(?i)^(?:rl|relay|bt|btn|button|led|pwm|switch|ch)_?(?:pin_?)?(\\d{1,2})(?:_pin)?$");
+    static String tuyaRole(String key){
+        if(key.startsWith("netled")||key.startsWith("wfst")||key.startsWith("net_led")||key.startsWith("wifi_led"))return "Wi-Fi LED";
+        if(key.startsWith("rl")||key.startsWith("relay"))return "Relay";
+        if(key.startsWith("bt")||key.contains("button")||key.contains("_bt")||key.startsWith("reset"))return "Button";
+        if(key.contains("led")||key.startsWith("backlit")||key.startsWith("backlight"))return "LED";
+        if(key.startsWith("pwm"))return "PWM";
+        if(key.startsWith("switch"))return "Switch";
+        if(key.matches("[rgbcw]_pin"))return "Light "+key.substring(0,1).toUpperCase(Locale.ROOT);
+        if(key.startsWith("i2c_"))return key.startsWith("i2c_sda")?"I²C SDA":"I²C SCL";
+        if(key.startsWith("uart_")||key.startsWith("log_"))return key.contains("rx")?"UART RX":"UART TX";
+        if(key.startsWith("bz_")||key.startsWith("buzzer"))return "Buzzer";
+        if(key.startsWith("samp"))return "ADC";
+        if(key.startsWith("one_wire"))return "1-Wire";
+        if(key.startsWith("pir"))return "PIR";
+        if(key.matches("(cf1?|sel)(_pin)*"))return "Meter "+key.split("_")[0].toUpperCase(Locale.ROOT);
+        return "GPIO";
+    }
+    static void tuyaFields(String text,Set<String> hits){
+        for(Pattern pattern:new Pattern[]{PIN,NESTED}){
+            Matcher m=pattern.matcher(text);
+            while(hits.size()<100&&m.find()){
+                String key=m.group(1).toLowerCase(Locale.ROOT);
+                if(key.matches("[rgbcw]")||key.contains("password")||key.contains("secret")||key.contains("token"))continue;
+                int pin=Integer.parseInt(m.group(2));
+                if(pin>48)continue;
+                Matcher channel=CHANNEL.matcher(key);
+                String ch=channel.matches()?"  ·  CH "+channel.group(1):"";
+                hits.add("P"+pin+"  →  "+tuyaRole(key)+ch+"  ("+key+")");
+            }
+        }
+    }
     static final String[] ROLES=("None Relay Relay_n Button Button_n LED LED_n PWM WiFi_LED WiFi_LED_n ToggleAll ToggleAll_n "+
         "Input Input_n Toggle InputNoPullUp InputNoPullUp_n BL0937_SEL BL0937_CF BL0937_CF1 ADC SM2135_DAT SM2135_CLK "+
         "BP5758D_DAT BP5758D_CLK BP1658CJ_DAT BP1658CJ_CLK PWM_n IR_RX IR_TX NextColour NextColour_n NextDimmer NextDimmer_n High Low").split(" ");
@@ -143,15 +179,15 @@ final class Firmware {
     static String pins(byte[] d){
         Set<String> hits=new LinkedHashSet<>();
         openBeken(d,hits);
-        for(int i=0;i<d.length;i+=65536){
-            String s=new String(d,i,Math.min(65664,d.length-i),StandardCharsets.ISO_8859_1);
-            Matcher m=PIN.matcher(s);
-            while(m.find()&&hits.size()<100){
-                int pin=Integer.parseInt(m.group(2));
-                String key=m.group(1),k=key.toLowerCase(Locale.ROOT);
-                String role=k.startsWith("rl")?"Relay":k.startsWith("bt")?"Button":
-                        k.contains("led")?"LED":k.startsWith("pwm")?"PWM":"GPIO";
-                if(pin<=48)hits.add("P"+pin+"  →  "+role+"  ("+key+")");
+        for(int i=0;i<d.length&&hits.size()<100;i+=65536){
+            int start=Math.max(0,i-1);
+            String raw=new String(d,start,Math.min(66048,d.length-start),StandardCharsets.ISO_8859_1);
+            if(raw.indexOf(':')<0&&raw.indexOf('=')<0)continue;
+            String text=raw.replace("\\\"","\"").replace("\\n","\n");
+            tuyaFields(text,hits);
+            if(raw.contains("\u0000:\u0000")||raw.contains("\u0000=\u0000")){
+                int offset=start%2;
+                tuyaFields(new String(d,start+offset,raw.length()-offset,StandardCharsets.UTF_16LE),hits);
             }
         }
         return hits.isEmpty()?"No readable pin assignments found. Encrypted or proprietary layouts require an exported configuration.":String.join("\n",hits);

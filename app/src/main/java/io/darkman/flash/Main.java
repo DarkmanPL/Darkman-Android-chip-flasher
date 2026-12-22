@@ -80,6 +80,10 @@ public class Main extends Activity {
             }
         }
     };
+    String versionLabel(){
+        try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(android.content.pm.PackageManager.NameNotFoundException e){return "";}
+    }
     public void onCreate(Bundle b){
         super.onCreate(b);
         try{catalog=Catalog.read(getFilesDir(),getAssets().open("starters.properties"),getAssets().open("releases.txt"));}
@@ -93,7 +97,7 @@ public class Main extends Activity {
         });
         setContentView(root);
         LinearLayout header=row();root.addView(header);
-        stretch(header,label("Darkman Android chip flasher",18,INK,true));header.addView(label("β  v2026-12-22.1",11,MINT,true));
+        stretch(header,label("Darkman Android chip flasher",18,INK,true));header.addView(label(versionLabel(),11,MINT,true));
         status=label("Ready  •  USB OTG",14,MINT,true);root.addView(status);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
@@ -238,41 +242,89 @@ public class Main extends Activity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
         catch(ActivityNotFoundException e){dialog("Open in browser",url);}
     }
+    String board="ESP32-C3 SUPER MINI";
     void pinGuide(){
         LinearLayout group=card("Module pinouts");
-        note(group,"Check the board revision and orientation before wiring. Pinch to zoom. Never use 5 V UART logic.");
         try{
-            String[] files=getAssets().list("boards");Arrays.sort(files);
-            ArrayList<String> names=new ArrayList<>();
-            for(String file:files)names.add(file.substring(0,file.length()-4).toUpperCase(Locale.ROOT));
-            Spinner picker=new Spinner(this);
-            picker.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,names));
-            group.addView(picker,-1,dp(52));
-            android.webkit.WebView diagram=new android.webkit.WebView(this);
-            android.webkit.WebSettings settings=diagram.getSettings();
-            settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setBlockNetworkLoads(true);
-            settings.setBuiltInZoomControls(true);settings.setDisplayZoomControls(false);
-            diagram.setBackgroundColor(BG);
-            diagram.setOnTouchListener((v,e)->{v.getParent().requestDisallowInterceptTouchEvent(e.getPointerCount()>1||diagram.canScrollVertically(-1)&&diagram.canScrollVertically(1));return false;});
-            group.addView(diagram,-1,dp(360));
-            picker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-                public void onNothingSelected(AdapterView<?> v){}
-                public void onItemSelected(AdapterView<?> v,View row,int p,long id){
-                    try(InputStream in=getAssets().open("boards/"+files[p])){
-                        String svg=new String(load(in,2<<20),java.nio.charset.StandardCharsets.UTF_8);
-                        String html="<meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=8'><style>body{margin:0}svg{width:100%;height:auto}</style>"+svg.substring(svg.indexOf("<svg"));
-                        diagram.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
-                    }catch(IOException ex){diagram.loadData("Pinout unavailable","text/plain","utf-8");}
+            String[] lines=new String(stubFile("pinouts.txt"),java.nio.charset.StandardCharsets.UTF_8).trim().split("\\r?\\n");
+            String[] names=new String[lines.length],files=new String[lines.length];
+            for(int i=0;i<lines.length;i++){
+                String[] pair=lines[i].split("\\|");
+                if(pair.length!=2)throw new IOException();
+                names[i]=pair[0];files[i]="pinouts/"+pair[1];
+            }
+            TextView select=button("",MINT,()->{});
+            group.addView(select,-1,-2);
+            ImageView image=new ImageView(this);
+            image.setAdjustViewBounds(true);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setMaxHeight(dp(350));
+            group.addView(image,-1,-2);
+            java.util.function.IntConsumer display=i->{
+                board=names[i];
+                select.setText(board+"   ▼");
+                image.setContentDescription(board+" pinout. Tap to enlarge");
+                try(InputStream in=getAssets().open(files[i])){
+                    Bitmap bitmap=BitmapFactory.decodeStream(in);
+                    if(bitmap==null)throw new IOException();
+                    image.setImageBitmap(bitmap);
+                    image.setOnClickListener(v->enlarge(bitmap));
+                }catch(IOException ex){
+                    image.setImageDrawable(null);image.setOnClickListener(null);
+                    dialog("Pinout unavailable",board);
                 }
-            });
-            picker.setSelection(names.indexOf("ESP32-C3 SUPER MINI"));
-            note(group,"Module drawings from LibreTiny (MIT). ESP diagrams show the indicated header variant. Some memory pins are reserved.");
+            };
+            select.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Choose module")
+                .setSingleChoiceItems(names,Arrays.asList(names).indexOf(board),(d,i)->{
+                    d.dismiss();display.accept(i);
+                }).setNegativeButton("Cancel",null).show());
+            display.accept(Math.max(0,Arrays.asList(names).indexOf(board)));
+            note(group,"Tap to enlarge. Check the board revision and orientation before wiring. Module drawings from LibreTiny (MIT) and ESP header diagrams.");
         }catch(IOException ex){note(group,"Pinout catalogue unavailable");}
+    }
+    void enlarge(Bitmap bitmap){
+        Dialog dlg=new Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        LinearLayout panel=column();panel.setBackgroundColor(BG);
+        panel.addView(button(board+"   ×   Close",MINT,dlg::dismiss));
+        ImageView view=new ImageView(this);
+        view.setImageBitmap(bitmap);view.setScaleType(ImageView.ScaleType.MATRIX);
+        panel.addView(view,new LinearLayout.LayoutParams(-1,0,1));
+        class Zoom extends ScaleGestureDetector.SimpleOnScaleGestureListener implements View.OnTouchListener {
+            final ScaleGestureDetector detector=new ScaleGestureDetector(Main.this,this);
+            float scale=1,x,y,lastX,lastY;
+            float fit(){return Math.min(view.getWidth()/(float)bitmap.getWidth(),view.getHeight()/(float)bitmap.getHeight());}
+            float bound(float offset,float size,float available){
+                return size<=available?(available-size)/2:Math.min(0,Math.max(available-size,offset));
+            }
+            void update(){
+                float factor=fit()*scale;
+                x=bound(x,bitmap.getWidth()*factor,view.getWidth());
+                y=bound(y,bitmap.getHeight()*factor,view.getHeight());
+                Matrix m=new Matrix();m.setScale(factor,factor);m.postTranslate(x,y);view.setImageMatrix(m);
+            }
+            public boolean onScale(ScaleGestureDetector d){
+                float old=scale;scale=Math.max(1,Math.min(8,scale*d.getScaleFactor()));
+                x+=(d.getFocusX()-x)*(1-scale/old);y+=(d.getFocusY()-y)*(1-scale/old);
+                update();return true;
+            }
+            public boolean onTouch(View v,MotionEvent e){
+                detector.onTouchEvent(e);
+                if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&e.getPointerCount()==1){
+                    x+=e.getX()-lastX;y+=e.getY()-lastY;update();
+                }
+                int index=e.getActionMasked()==MotionEvent.ACTION_POINTER_UP&&e.getActionIndex()==0?1:0;
+                lastX=e.getX(index);lastY=e.getY(index);return true;
+            }
+        }
+        Zoom zoom=new Zoom();view.setOnTouchListener(zoom);
+        view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->zoom.update());
+        panel.addView(label("Pinch to zoom  ·  Drag to pan",14,INK,false));
+        dlg.setContentView(panel);dlg.show();
     }
     void show(int page){
         if(tab==0&&family!=null)protocol=family.getSelectedItemPosition();
         jump.setVisibility(View.GONE);follow=true;tab=page;body.removeAllViews();tabs.removeAllViews();scroll.scrollTo(0,0);
-        String[] names={"Flash","Files","Pins","Guide","Logs"};
+        String[] names={"Flash","Files","Pinouts","Guide","Logs"};
         for(int i=0;i<names.length;i++){
             int j=i;TextView v=button(names[i],i==tab?MINT:BG,()->show(j));
             v.setTextSize(13);v.setPadding(0,0,0,0);
@@ -349,8 +401,9 @@ public class Main extends Activity {
                 }
             }
         }else if(page==2){
+            pinGuide();
             LinearLayout a=card("Pin inspector");
-            note(a,"Reads OpenBeken CFG v1–4 and searches for plain-text Tuya pin assignments. Treat results as candidates. Verify the PCB and active levels before driving any output.");
+            note(a,"Open an original Tuya dump, readable configuration export or OpenBeken backup. Encrypted records require a readable export. Treat results as candidates. Verify the PCB and active levels before driving any output.");
             add(a,"Open backup or JSON",MINT,()->pick(2));
             pinText=label(pinResult,15,INK,false);pinText.setTextIsSelectable(true);a.addView(pinText);
         }else{
@@ -369,13 +422,12 @@ public class Main extends Activity {
             note(a,"Disconnect mains, including neutral. Use a stable isolated 3.3 V supply and 3.3 V UART logic. Connect TX to RX, RX to TX and ground to ground. Use one USB bridge at a time.");
             note(a,"ESP • Auto mode uses DTR/RTS or native USB Serial/JTAG. For manual mode, hold BOOT during reset and release it. Use UART0. C3 and C6 usually use GPIO9 for BOOT.");
             note(a,"Beken • Use UART1. Start an operation, then briefly connect CEN to ground. Alternatively, briefly disconnect and reconnect module power while the flasher is waiting. Leave the USB adapter connected. Avoid backfeeding through UART. Never interrupt an active transfer. Use a Tuya bootloader with the standard 0x11000 application layout.");
-            pinGuide();
             LinearLayout drivers=card("Protocol drivers");
             boolean bundled=Arrays.asList(getAssetsList()).contains("Engine.dmpack");
             note(drivers,bundled?"Extended drivers included. Run Files → Check installed drivers.":"USB drivers are built in. For extended profiles download the pinned sources and follow the Windows build instructions. Import the generated .dmpack under Files.");
             if(bundled)add(drivers,"Save included driver pack",MINT,()->{
                 try{
-                    File pack=new File(getCacheDir(),"Darkman-v2026-12-22.1.dmpack");
+                    File pack=new File(getCacheDir(),"Darkman-drivers.dmpack");
                     try(InputStream in=getAssets().open("Engine.dmpack")){
                         Files.copy(in,pack.toPath(),StandardCopyOption.REPLACE_EXISTING);
                     }
@@ -383,7 +435,7 @@ public class Main extends Activity {
                 }catch(IOException ex){dialog("Drivers","Cannot export driver pack");}
             });
             add(drivers,"Download driver sources",0xff284058,()->browse("https://codeload.github.com/openshwprojects/BK7231GUIFlashTool/zip/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f"));
-            add(drivers,"Driver pack instructions",0xff284058,()->browse("https://github.com/DarkmanPL/Darkman-Flash/tree/v2026-12-22.1#extended-profiles-experimental"));
+            add(drivers,"Driver pack instructions",0xff284058,()->browse("https://github.com/DarkmanPL/Darkman-Android-chip-flasher#extended-profiles-experimental"));
             LinearLayout b=card("Choose an image");
             note(b,"ESP8266 • UART BIN. ESP32, S2, S3, C3 and C6 • merged factory BIN at 0x0. BK7231N, T and BK7238 • matching Tuya UF2 or OpenBK _UA_ / _QIO_ BIN. QIO bootloader and non-app regions are skipped. Never use an OTA file.");
             note(b,"Use only known, unprotected devices. Confirm the board, flash voltage and image compatibility. Power and wiring must remain stable throughout.");
@@ -395,11 +447,24 @@ public class Main extends Activity {
             note(c,"2. Join the ESPHome Web access point. Open 192.168.4.1 if needed. Select a 2.4 GHz network.");
             note(c,"3. In Home Assistant open Settings → Devices & services → ESPHome. If discovery fails, add the device by IP. Adopt it in ESPHome Device Builder. Configure GPIOs, API encryption and OTA authentication before regular use.");
             add(c,"Open Wi-Fi settings",MINT,()->startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)));
-            LinearLayout d=card("Darkman Android chip flasher · Beta");
-            note(d,"Author: Darkman\nExperimental. UART hardware validation pending. SRAM is nominal, not free heap. External PSRAM may be unknown. No telemetry. Downloads use firmware.esphome.io and GitHub Releases.");
-            add(d,"Open source licences",0xff284058,()->{
-                try{dialog("USB serial and ESP RAM loader",new String(stubFile("USB-LICENSE.txt"))+"\n"+new String(stubFile("STUB-LICENSE.txt")));}
-                catch(Exception e){log.setText(e.toString());}
+            LinearLayout d=card("Darkman Android chip flasher");
+            note(d,"Author: Darkman\nDeveloped as needed with AI tools. Not fully tested. Feedback and fixes are welcome. SRAM is nominal, not free heap. External PSRAM may be unknown. No telemetry. Downloads use firmware.esphome.io and GitHub Releases.");
+            note(d,"Extended drivers use BK7231GUIFlashTool. See the project guide and licenses for sources and limitations.");
+            add(d,"Project guide and feedback",0xff284058,()->browse("https://github.com/DarkmanPL/Darkman-Android-chip-flasher"));
+            add(d,"BK7231GUIFlashTool",0xff284058,()->browse("https://github.com/openshwprojects/BK7231GUIFlashTool/releases/tag/v396"));
+            add(d,"Open source licenses",0xff284058,()->{
+                String[] titles={"Sources and acknowledgements","USB serial","Espressif RAM loaders","LibreTiny pinouts",".NET runtime",".NET notices"};
+                String[] paths={"SOURCES.txt","USB-LICENSE.txt","STUB-LICENSE.txt","LIBRETINY-LICENSE.txt","runtime/LICENSE.TXT","runtime/THIRD-PARTY-NOTICES.TXT"};
+                new AlertDialog.Builder(this).setTitle("Open source licenses").setItems(titles,(dlg,index)->{
+                    try{
+                        TextView text=label(new String(stubFile(paths[index]),java.nio.charset.StandardCharsets.UTF_8),14,INK,false);
+                        text.setTextIsSelectable(true);text.setPadding(dp(18),dp(10),dp(18),dp(18));
+                        android.text.util.Linkify.addLinks(text,android.text.util.Linkify.WEB_URLS);
+                        text.setLinkTextColor(MINT);
+                        ScrollView scroller=new ScrollView(this);scroller.addView(text);
+                        new AlertDialog.Builder(this).setTitle(titles[index]).setView(scroller).setPositiveButton("Close",null).show();
+                    }catch(IOException ex){dialog("Notice unavailable",titles[index]);}
+                }).show();
             });
         }
     }
@@ -473,7 +538,7 @@ public class Main extends Activity {
     void inspect(Uri uri){
         work("Inspecting pins",()->{
             String result=pins(load(getContentResolver().openInputStream(uri),16<<20));
-            runOnUiThread(()->{pinResult=result;show(2);});return "Pin inspection complete";
+            runOnUiThread(()->{pinResult=result;show(2);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});return "Pin inspection complete";
         });
     }
     void state(String msg,boolean active){
