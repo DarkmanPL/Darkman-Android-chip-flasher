@@ -26,7 +26,7 @@ abstract class Target {
         return String.format(Locale.ROOT,"%012X",address);
     }
     static String backupBase(String chip,int start,String mac,java.time.LocalDateTime now){
-        return model(chip)+"_"+(start==0?"full":"from-11000")+"_"+mac+"_"+now.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm",Locale.ROOT));
+        return model(chip)+"_"+(start==0?"full":"from-11000")+"_"+mac+"_"+now.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss",Locale.ROOT));
     }
     static String capacityText(int n){
         return n%1048576==0?n/1048576+" MiB":n/1024+" KiB";

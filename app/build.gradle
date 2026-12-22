@@ -3,11 +3,11 @@ android {
     namespace 'io.darkman.flash'
     compileSdk 35
     defaultConfig {
-        applicationId 'io.darkman.flash'
+        applicationId 'pl.darkman.flasher'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '0.3.0-alpha'
+        versionCode 4
+        versionName 'v2026-12-22.1'
     }
     sourceSets.main {
         jniLibs.srcDir '../.build/android-runtime/lib'

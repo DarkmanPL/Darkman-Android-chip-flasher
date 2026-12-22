@@ -4,13 +4,13 @@ $PSNativeCommandUseErrorActionPreference=$true
 Set-Location $PSScriptRoot
 $gh=if(Test-Path .build/cli/bin/gh.exe){'.build/cli/bin/gh.exe'}else{'gh'}
 $version=[regex]::Match((Get-Content app/build.gradle -Raw),"versionName '([^']+)'").Groups[1].Value
-$tag="v$version"
+$tag=$version
 if((git status --porcelain) -or (git rev-parse HEAD) -ne (git rev-parse "$tag^{commit}")){throw 'Use a clean checkout of the release tag.'}
 $remote=& $gh api "repos/$Repository/commits/$tag" --jq .sha
 if($remote -ne (git rev-parse HEAD)){throw 'Remote tag mismatch'}
-$apk="dist/Darkman-Flash-$version.apk"
+$apk="dist/Darkman-Flasher-$version.apk"
 if(!(Test-Path $apk)){throw 'Missing reviewed APK'}
 $checksum="dist/SHA256-$version.txt"
 "$((Get-FileHash $apk).Hash)  $([IO.Path]::GetFileName($apk))" | Set-Content $checksum -Encoding ascii
-& $gh release create $tag $apk $checksum --repo $Repository --verify-tag --prerelease --title "Darkman Flash $version" --notes "ARM64 only. Chronological logs with pause and resume, backup renaming and 33 experimental target profiles. Extended drivers require a separately built protocol pack. Hardware validation pending. Read the tagged README before flashing. Verify SHA-256 and export a backup before writing."
+& $gh release create $tag $apk $checksum --repo $Repository --verify-tag --prerelease --title "Darkman Android chip flasher $version beta" --notes "ARM64 only. New application ID pl.darkman.flasher. Export old backups before uninstalling. Offline pin diagrams, selectable UART speeds, file actions and log sharing. Extended drivers require a separately built protocol pack. Hardware validation pending. Read the tagged README before flashing. Verify SHA-256 and export a backup before writing."
 & $gh release view $tag --repo $Repository --json url,assets --jq '{url, files: [.assets[].name]}'

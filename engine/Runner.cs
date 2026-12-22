@@ -60,7 +60,11 @@ public sealed class Runner:ILogListener {
             BK7231Flasher.BK7231Flasher.FLASH_SIZE=0x200000;
             BK7231Flasher.BK7231Flasher.SECTOR_SIZE=4096;
             BK7231Flasher.BK7231Flasher.TOTAL_SECTORS=512;
-            f.setBasic(log,"USB",t,t==BKType.ALIM3801?115200:460800);
+            var args=action.Split('@');
+            action=args[0];
+            int rate=args.Length==2?int.Parse(args[1]):115200;
+            if(rate is not (115200 or 230400 or 460800 or 921600))return 4;
+            f.setBasic(log,"USB",t,t==BKType.ALIM3801?115200:rate);
             f.setReadReplyStyle(5);f.setReadTimeOutMultForLoop(5);f.setBackupName("device");
             if(action=="Probe")return 0;
             try {

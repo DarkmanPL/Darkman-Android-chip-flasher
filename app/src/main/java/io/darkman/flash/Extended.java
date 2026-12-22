@@ -22,7 +22,7 @@ final class Extended {
     };
     static String id(int index){return CHOICES[index].split(" ")[0];}
     static boolean spi(int index){return id(index).endsWith("SPI");}
-    static final String DIGEST="122f97d037843a546c3c40cb9cdd8eedbcc44150af06fa5484c04a8061ce2e09";
+    static final String DIGEST="c57dd86c185c28545d299ae7fa7618e69d7ec9b432f4d6ee739f2de7a59faab3";
     final Main app;
     final File root;
     final UsbSerialPort serial;
@@ -48,7 +48,7 @@ final class Extended {
         File engine=new File(root,"Engine.dll");
         if(!engine.exists()){
             try(InputStream s=app.getAssets().open("Engine.dmpack")){install(app,load(s,4<<20));}
-            catch(FileNotFoundException ex){throw new IOException("Import the 0.3 protocol pack under Files first.");}
+            catch(FileNotFoundException ex){throw new IOException("Import the matching protocol pack under Files first.");}
         }
         check(sha(Files.readAllBytes(engine.toPath())).equals(DIGEST),"Protocol pack mismatch");
         StringJoiner paths=new StringJoiner(":");
@@ -68,7 +68,7 @@ final class Extended {
         try{
             System.loadLibrary("System.Security.Cryptography.Native.Android");
             System.loadLibrary("darkman");
-            int code=run(base,chip,action,file.getAbsolutePath(),paths.toString(),app.getApplicationInfo().nativeLibraryDir+"/");
+            int code=run(base,chip,action+"@"+app.baud,file.getAbsolutePath(),paths.toString(),app.getApplicationInfo().nativeLibraryDir+"/");
             app.event(chip+" · "+action+" · driver result "+code);
             check(code==0,code==6?"Write ended without a confirmed success response. Read back before use.":"Driver stopped ("+code+"). Check boot mode, wiring and input format.");
         }catch(LinkageError err){throw new IOException("Extended runtime needs Android ARM64 and the matching build.");}

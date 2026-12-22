@@ -1,19 +1,34 @@
-# Darkman Flash
+# Darkman Android chip flasher
 
-**Author — Darkman** · Android 8.0+ ARM64 · USB OTG · 0.3.0-alpha · English
+**Author — Darkman** · Android 8.0+ ARM64 · USB OTG · v2026-12-22.1 beta · English
 
 Flash, inspect and back up ESP and Beken boards from an Android phone. This experimental build supports CH340, CP210x and Espressif USB Serial/JTAG. Test on a spare low-voltage board before working on an installed device.
 
 ## Install
 
-Download the versioned APK from **Releases**. Verify its SHA-256 against the matching release checksum before installation. Alpha builds use a local test certificate. Export backups before uninstalling or switching signing keys.
+Download the versioned APK from **Releases**. Verify its SHA-256 against the matching release checksum before installation. Beta builds use a local test certificate. Export backups before uninstalling or switching signing keys.
+
+**Package change** — Android installs `pl.darkman.flasher` alongside the old app. Export old backups before uninstalling. Private files, restore metadata and settings do not migrate automatically.
+
+## Files and logs
+
+Each backup has a row of actions for Restore/Upload, Rename, Export, Share and Delete. Restore checks the original metadata for automatic profiles. Manual SPI uploads check the digest and capacity. Other manual dumps require a platform-specific image. Share opens the Android chooser with temporary read access to a copy. Anyone receiving the file may retain it. Delete removes only the private original. The Logs tab can export or share a text snapshot.
+
+## Guide and pinouts
+
+Select a module in **Guide → Module pinouts** and pinch to zoom. The app includes 55 offline diagrams. Match the exact board, orientation and revision before wiring. Header names describe connections and do not guarantee that each GPIO is available to applications.
+
+- 49 board SVGs from [LibreTiny](https://docs.libretiny.eu/boards/), including [WB3S](https://docs.libretiny.eu/boards/wb3s/) and [CB3S](https://docs.libretiny.eu/boards/cb3s/). MIT notice in app/src/main/assets/LIBRETINY-LICENSE.txt.
+- ESP header diagrams based on [Ai-Thinker](https://docs.ai-thinker.com/_media/esp8266/esp8266_series_modules_user_manual_en.pdf), [ESP32-C3 Super Mini](https://www.th3dstudio.com/wp-content/uploads/2024/05/ESP32-C3-SuperMini-datasheet.pdf), [ESP32-C3-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) and [ESP32-S3-DevKitC-1 v1.1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html).
 
 ## Extended profiles (experimental)
 
 The public APK includes the original ESP and automatic Beken drivers. The other 33 entries in **Flash** require a separate protocol pack. The [upstream source](https://github.com/openshwprojects/BK7231GUIFlashTool/tree/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f) has no clear redistribution licence for the complete package, so its drivers and loaders are excluded from the release. Review upstream terms before use.
 
+The **Guide** links to the [driver source archive](https://codeload.github.com/openshwprojects/BK7231GUIFlashTool/zip/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f). The ZIP itself cannot be imported. A personal build with embedded drivers also offers **Save included driver pack**.
+
 1. On Windows with PowerShell 7.3+ and .NET SDK 8.0.416 run `./engine/pack.ps1` from the tagged checkout. It downloads the pinned source, checks its hash, builds the drivers, runs desktop tests and checks the resulting assembly digest.
-2. Transfer `dist/Darkman-0.3.dmpack` to Android and use **Files → Import protocol pack**. Alternatively build a personal APK with `./build.ps1 -LocalPack` after generating the pack.
+2. Transfer `dist/Darkman-v2026-12-22.1.dmpack` to Android and use **Files → Import protocol pack**. Alternatively build a personal APK with `./build.ps1 -LocalPack` after generating the pack.
 3. Run **Files → Check installed drivers**. This checks driver loading only. Android USB transfers and the ARM64 runtime still need hardware testing.
 4. Select the exact profile manually. Follow the board's download procedure before each operation. Read twice and compare exported backups before erasing or writing. Use only a matching platform image at the correct offset. Extended profiles do not inherit automatic backup, chip matching or restore guarantees from the built-in drivers. Erase may destroy boot and calibration data.
 
@@ -43,16 +58,16 @@ Images come from the original projects. The app checks pinned SHA-256 digests on
 ## First connection with built-in drivers
 
 1. Disconnect mains completely. Never connect UART to an energised mains product. Use a stable isolated 3.3 V supply and 3.3 V UART logic. Cross RX and TX and connect ground. Avoid powering a module from two sources.
-2. Select the family in **Flash**. Automatic ESP download mode uses [DTR/RTS](https://docs.espressif.com/projects/esptool/en/latest/esp32c3/advanced-topics/boot-mode-selection.html) on supported bridges or the native Espressif USB Serial/JTAG sequence. Boards without boot wiring need manual mode. For UART0 hold BOOT through reset and release BOOT. If USB disconnects during reset, reconnect, disable automatic mode and retry with manual BOOT. For Beken use UART1 and briefly ground CEN during connection.
-3. Choose **Identify chip & memory** first. Then run **Back up flash** twice and export the results from **Files**. Compare the exported digests. Stop on mismatched reads. Keep backups private.
+2. Select the family in **Flash**. Automatic ESP download mode uses [DTR/RTS](https://docs.espressif.com/projects/esptool/en/latest/esp32c3/advanced-topics/boot-mode-selection.html) on supported bridges or the native Espressif USB Serial/JTAG sequence. Boards without boot wiring need manual mode. For UART0 hold BOOT through reset and release BOOT. If USB disconnects during reset, reconnect, disable automatic mode and retry with manual BOOT. For Beken use UART1 and briefly ground CEN during connection. Alternatively briefly cycle module power while waiting for the bootloader. Keep the USB adapter connected and avoid backfeeding through UART. Never power-cycle during a transfer.
+3. Select 115200 baud (default), 230400, 460800 or 921600. Automatic profiles start at 115200 and switch for transfers. Manual drivers may require a fixed rate. Use 115200 if a higher rate fails. Choose **Identify chip & memory** first. Then run **Back up flash** twice and export the results from **Files**. Compare the exported digests. Stop on mismatched reads. Keep backups private.
 4. Choose **Install selected firmware**. Keep USB connected, power stable and the app in the foreground. A 4 MiB read at 115200 baud takes at least six minutes. Writes and verification take additional time.
 5. For ESPHome reset into normal boot, join the ESPHome Web access point and select a 2.4 GHz network. Try http://192.168.4.1/ if the [setup portal](https://esphome.io/components/captive_portal/) does not appear. Use a trusted network. In Home Assistant check **Settings → Devices & services** or add ESPHome by IP. Adopt the device in ESPHome Device Builder. Configure API encryption, authenticated OTA and the actual GPIO layout before deployment.
 
 ## Privacy and diagnostics
 
-Open **Logs** during downloads or UART operations to see progress, checked responses and verification results. Entries appear oldest first. Scroll up to pause automatic scrolling and tap ↓ to resume at the newest entry. The latest 300 events stay in memory for this session. Logs omit raw payloads and target MACs. No analytics. Network access is used for firmware downloads. The app does not upload backups.
+Open **Logs** during downloads or UART operations to see progress, checked responses and verification results. Entries appear oldest first. Scroll up to pause automatic scrolling and tap ↓ to resume at the newest entry. The latest 300 events stay in memory for this session. Logs omit raw payloads and target MACs. No analytics. Network access is used for firmware downloads. Guide links open in your browser. The app does not upload backups.
 
-New backup names include chip, coverage, target MAC when readable and local date/time. Names use YYYY-MM-DD_HH-mm. Use **Files → Rename** to change a stored backup name. Exported copies keep their previous names. Repeated reads within one minute get a numeric suffix. Older digest-named backups remain readable. Exported names identify the target and contents may include credentials. Never post them in issues.
+New backup names include chip, coverage, target MAC when readable and local date/time. Names use YYYY-MM-DD_HH-mm-ss. Use **Files → Rename** to change a stored backup name. Exported copies keep their previous names. Repeated reads within one minute get a numeric suffix. Older digest-named backups remain readable. Exported names identify the target and contents may include credentials. Never post them in issues.
 
 ## Built-in driver compatibility and limitations
 
@@ -67,7 +82,7 @@ New backup names include chip, coverage, target MAC when readable and local date
 - Use only trusted UART binaries for your exact board. Do not use OTA images, secure boot or encrypted flash devices. ESP8266 validation covers the initial boot image. Verification compares written bytes. It does not prove that the application boots.
 - A backup is saved automatically before destructive actions. Restore from the app library only to the same module. New ESP backups with readable MACs are checked against the target. Beken, legacy and unavailable-MAC cases require manual identity checks. External exports are for safekeeping and inspection. Uninstalling clears private copies.
 - JEDEC flash identification reports up to 16 MiB. BK7231T uses its bootloader profile. 1 MiB equals 1024 KiB. SRAM figures are nominal. Embedded PSRAM detection covers known S2 and S3 eFuse values. External PSRAM and free heap require runtime diagnostics.
-- Pin inspection supports signed CRC-8 OpenBeken CFG v1–4 and readable Tuya-style assignments. Verify results against the board, including active levels. Encrypted Tuya settings, complete schema conversion and SPI recovery are outside this alpha.
+- Pin inspection supports signed CRC-8 OpenBeken CFG v1–4 and readable Tuya-style assignments. Verify results against the board, including active levels. Encrypted Tuya settings, complete schema conversion and SPI recovery are outside this beta.
 
 ## Build and verification
 
@@ -77,7 +92,7 @@ For the standalone Windows build set JAVA_HOME and ANDROID_HOME in PowerShell 7.
 
 ## Releases
 
-After reviewing the build and source, commit the source and push a matching v-prefixed tag. Run `./publish.ps1 -Repository owner/repository` from that clean checkout with an authenticated GitHub CLI. Only the versioned APK and checksum are attached to the prerelease. Keep the signing key private. Use a permanent release key before stable distribution.
+After reviewing the build and source, commit the source and push a matching vYYYY-MM-DD.N tag, incrementing N for each release on the same date. Run `./publish.ps1 -Repository owner/repository` from that clean checkout with an authenticated GitHub CLI. Only the versioned APK and checksum are attached to the prerelease. Keep the signing key private. Use a permanent release key before stable distribution.
 
 ## Components and references
 

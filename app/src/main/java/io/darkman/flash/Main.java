@@ -70,7 +70,7 @@ public class Main extends Activity {
     UsbSerialDriver pending;
     UsbDevice pendingDevice;
     boolean waitingUsb;
-    final String permission="io.darkman.flash.USB";
+    final String permission="pl.darkman.flasher.USB";
     final BroadcastReceiver receiver=new BroadcastReceiver(){
         public void onReceive(Context c,Intent intent){
             if(permission.equals(intent.getAction())&&waitingUsb){
@@ -93,7 +93,7 @@ public class Main extends Activity {
         });
         setContentView(root);
         LinearLayout header=row();root.addView(header);
-        stretch(header,label("Darkman Flash",25,INK,true));header.addView(label("α  0.3",14,MINT,true));
+        stretch(header,label("Darkman Android chip flasher",18,INK,true));header.addView(label("β  v2026-12-22.1",11,MINT,true));
         status=label("Ready  •  USB OTG",14,MINT,true);root.addView(status);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
@@ -147,6 +147,128 @@ public class Main extends Activity {
     void add(LinearLayout g,String text,int color,Runnable r){
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(8);g.addView(button(text,color,r),p);
     }
+    int baud=115200;
+    Spinner rates;
+    void speedPicker(LinearLayout group){
+        int[] values={115200,230400,460800,921600};
+        rates=new Spinner(this);
+        rates.setAdapter(new ArrayAdapter<Integer>(this,android.R.layout.simple_spinner_dropdown_item,new Integer[]{115200,230400,460800,921600}){
+            TextView speed(int pos){
+                int speed=values[pos];
+                TextView v=label(speed+" baud",16,INK,speed==115200||speed==921600);
+                v.setGravity(Gravity.CENTER_VERTICAL);v.setPadding(dp(12),0,0,0);v.setMinHeight(dp(48));return v;
+            }
+            public View getView(int p,View v,ViewGroup parent){return speed(p);}
+            public View getDropDownView(int p,View v,ViewGroup parent){return speed(p);}
+        });
+        rates.setPopupBackgroundDrawable(bg(CARD));
+        rates.setSelection(Arrays.binarySearch(values,baud));
+        rates.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> v){}
+            public void onItemSelected(AdapterView<?> v,View row,int p,long id){baud=values[p];}
+        });
+        group.addView(rates,-1,dp(48));
+    }
+    void action(LinearLayout row,String title,int icon,Runnable handler){
+        boolean destructive=title.equals("Delete");
+        TextView v=button(title,destructive?RED:0xff284058,handler);
+        v.setTextSize(11);v.setPadding(0,dp(7),0,dp(7));
+        android.graphics.drawable.Drawable d=getDrawable(icon).mutate();
+        d.setTint(destructive?RED:MINT);d.setBounds(0,0,dp(21),dp(21));
+        v.setCompoundDrawables(null,d,null,null);v.setCompoundDrawablePadding(dp(4));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
+        lp.setMarginEnd(dp(2));row.addView(v,lp);
+    }
+    void exportFile(File f){
+        exporting=f;
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .setType(f.getName().endsWith(".txt")?"text/plain":"application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE,f.getName()).addCategory(Intent.CATEGORY_OPENABLE),3);
+    }
+    void shareFile(File f){
+        work("Preparing share",()->{
+            Uri uri=ShareProvider.snapshot(this,f);
+            Intent send=new Intent(Intent.ACTION_SEND).setType(f.getName().endsWith(".txt")?"text/plain":"application/octet-stream")
+                .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri("File",uri));
+            runOnUiThread(()->startActivity(Intent.createChooser(send,"Share file")));
+            return "Share sheet opened";
+        });
+    }
+    void logsFile(boolean share){
+        File file=new File(getCacheDir(),"Darkman-log.txt");
+        try{
+            Files.write(file.toPath(),new ArrayList<>(history),java.nio.charset.StandardCharsets.UTF_8);
+            if(share)shareFile(file);else exportFile(file);
+        }catch(IOException ex){dialog("Logs","Cannot save log");}
+    }
+    void fileActions(LinearLayout c,File f){
+        LinearLayout bar=row();c.addView(bar,-1,-2);
+        action(bar,"Restore/\nUpload",android.R.drawable.ic_menu_upload,()->{
+            String meta=metadata(f);
+            if(meta==null){dialog("Unknown backup","Missing device metadata.");return;}
+            if(meta.startsWith("ext:")){
+                String chip=meta.split(" ")[0].substring(4);
+                if(!chip.endsWith("SPI")){
+                    dialog("Platform image required","A raw dump may include a bootloader and calibration data. Use a matching platform image in Flash. Direct upload is available for SPI dumps only in manual profiles.");return;
+                }
+                for(int i=2;i<Extended.CHOICES.length;i++)if(Extended.id(i).equals(chip)){
+                    protocol=i;selected=null;input=Uri.fromFile(f);fileName=f.getName();confirm("Flash");return;
+                }
+                return;
+            }
+            exporting=f;protocol=meta.startsWith("bk")?1:0;confirm("Restore");
+        });
+        action(bar,"Rename",android.R.drawable.ic_menu_edit,()->renameBackup(f));
+        action(bar,"Export",android.R.drawable.ic_menu_save,()->exportFile(f));
+        action(bar,"Share",android.R.drawable.ic_menu_share,()->new AlertDialog.Builder(this)
+            .setTitle("Share backup?").setMessage("This file may contain passwords, device identifiers and private settings. Share only with a trusted recipient.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Share",(d,i)->shareFile(f)).show());
+        action(bar,"Delete",android.R.drawable.ic_menu_delete,()->new AlertDialog.Builder(this)
+            .setTitle("Delete private backup?").setMessage(f.getName()+"\nThis cannot be undone. Exported copies are unaffected.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,i)->{
+                if(!f.delete()){dialog("Delete","Could not delete backup");return;}
+                getSharedPreferences("backups",0).edit().remove(f.getName()).apply();show(1);
+            }).show());
+        TextView inspect=label("Inspect pins  →",13,MINT,true);
+        inspect.setOnClickListener(v->{if(!busy)inspect(Uri.fromFile(f));});c.addView(inspect);
+    }
+    String[] getAssetsList(){try{return getAssets().list("");}catch(IOException ex){return new String[0];}}
+    void browse(String url){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
+        catch(ActivityNotFoundException e){dialog("Open in browser",url);}
+    }
+    void pinGuide(){
+        LinearLayout group=card("Module pinouts");
+        note(group,"Check the board revision and orientation before wiring. Pinch to zoom. Never use 5 V UART logic.");
+        try{
+            String[] files=getAssets().list("boards");Arrays.sort(files);
+            ArrayList<String> names=new ArrayList<>();
+            for(String file:files)names.add(file.substring(0,file.length()-4).toUpperCase(Locale.ROOT));
+            Spinner picker=new Spinner(this);
+            picker.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,names));
+            group.addView(picker,-1,dp(52));
+            android.webkit.WebView diagram=new android.webkit.WebView(this);
+            android.webkit.WebSettings settings=diagram.getSettings();
+            settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setBlockNetworkLoads(true);
+            settings.setBuiltInZoomControls(true);settings.setDisplayZoomControls(false);
+            diagram.setBackgroundColor(BG);
+            diagram.setOnTouchListener((v,e)->{v.getParent().requestDisallowInterceptTouchEvent(e.getPointerCount()>1||diagram.canScrollVertically(-1)&&diagram.canScrollVertically(1));return false;});
+            group.addView(diagram,-1,dp(360));
+            picker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+                public void onNothingSelected(AdapterView<?> v){}
+                public void onItemSelected(AdapterView<?> v,View row,int p,long id){
+                    try(InputStream in=getAssets().open("boards/"+files[p])){
+                        String svg=new String(load(in,2<<20),java.nio.charset.StandardCharsets.UTF_8);
+                        String html="<meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=8'><style>body{margin:0}svg{width:100%;height:auto}</style>"+svg.substring(svg.indexOf("<svg"));
+                        diagram.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+                    }catch(IOException ex){diagram.loadData("Pinout unavailable","text/plain","utf-8");}
+                }
+            });
+            picker.setSelection(names.indexOf("ESP32-C3 SUPER MINI"));
+            note(group,"Module drawings from LibreTiny (MIT). ESP diagrams show the indicated header variant. Some memory pins are reserved.");
+        }catch(IOException ex){note(group,"Pinout catalogue unavailable");}
+    }
     void show(int page){
         if(tab==0&&family!=null)protocol=family.getSelectedItemPosition();
         jump.setVisibility(View.GONE);follow=true;tab=page;body.removeAllViews();tabs.removeAllViews();scroll.scrollTo(0,0);
@@ -160,7 +282,7 @@ public class Main extends Activity {
             LinearLayout a=card("01    Target");
             family=new Spinner(this);
             family.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,Extended.CHOICES));
-            family.setSelection(protocol);a.addView(family,-1,dp(52));
+            family.setSelection(protocol);a.addView(family,-1,dp(52));speedPicker(a);
             CheckBox reset=new CheckBox(this);reset.setText("Automatic ESP download mode");reset.setChecked(autoBoot);
             reset.setOnCheckedChangeListener((v,on)->autoBoot=on);a.addView(reset);
             TextView targetHelp=label("",14,MUTED,false);a.addView(targetHelp);
@@ -197,12 +319,13 @@ public class Main extends Activity {
                 public void onNothingSelected(AdapterView<?> v){}
                 public void onItemSelected(AdapterView<?> v,View row,int pos,long id){
                     String chip=Extended.id(pos);
+                    rates.setVisibility(Extended.spi(pos)||chip.equals("ALIM3801")?View.GONE:View.VISIBLE);
                     reset.setVisibility(pos==0?View.VISIBLE:View.GONE);
                     a.getChildAt(a.getChildCount()-1).setVisibility(pos<2?View.VISIBLE:View.GONE);
                     c.getChildAt(2).setVisibility(chip.equals("W600")?View.GONE:View.VISIBLE);
                     c.getChildAt(3).setVisibility(chip.equals("ALIM3801")?View.GONE:View.VISIBLE);
                     if(pos>1)offline.setSelection(choices.size()-1);
-                    targetHelp.setText(pos<2?"UART 115200 · 3.3 V only · Disconnect mains power.":(Extended.spi(pos)?"CH341A SPI mode · check voltage and wiring.":"Manual profile · follow the board boot procedure.")+" Experimental ARM64 driver pack required.");
+                    targetHelp.setText(pos<2?"Sync at 115200 · 3.3 V only · Disconnect mains power.":(Extended.spi(pos)?"CH341A SPI mode · check voltage and wiring.":"Manual profile · drivers may override baud for boot or transfer.")+" Experimental ARM64 driver pack required.");
                     limits.setText(pos==0?"Erase clears all flash.":pos==1?"Application erase only. BK7231T backups exclude the bootloader.":chip.equals("W600")?"Write and erase only. No backup possible.":chip.equals("ALIM3801")?"Classic 4 MiB profile. Maincode writes only.":"Full read before modification. A second boot sequence may be needed. Erase may remove all data.");
                 }
             });
@@ -221,15 +344,8 @@ public class Main extends Activity {
             else{
                 Arrays.sort(files,(x,y)->Long.compare(y.lastModified(),x.lastModified()));
                 for(File f:files){
-                    String nice=f.getName().replaceFirst("(\\d{2})-(\\d{2})(-\\d+)?\\.bin$","$1:$2$3");
-                    LinearLayout c=card(nice);note(c,Target.capacityText((int)f.length()));
-                    add(c,"Rename",0xff284058,()->renameBackup(f));
-                    add(c,"Export copy",MINT,()->{
-                        exporting=f;
-                        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,f.getName()).addCategory(Intent.CATEGORY_OPENABLE),3);
-                    });
-                    add(c,"Inspect pins",0xff284058,()->inspect(Uri.fromFile(f)));
-                    if(metadata(f)!=null&&!metadata(f).startsWith("ext:"))add(c,"Restore…",0xff284058,()->{exporting=f;protocol=metadata(f)!=null&&metadata(f).startsWith("bk")?1:0;confirm("Restore");});
+                    LinearLayout c=card(f.getName());note(c,Target.capacityText((int)f.length()));
+                    fileActions(c,f);
                 }
             }
         }else if(page==2){
@@ -241,7 +357,10 @@ public class Main extends Activity {
             if(page==4){
                 LinearLayout logs=card("Session log");
                 note(logs,"Newest at the bottom · 300 events · Public firmware names only. Raw device data and MAC addresses are omitted.");
-                add(logs,"Clear log",0xff284058,()->{history.clear();logView.setText("");});
+                LinearLayout bar=row();logs.addView(bar,-1,-2);
+                action(bar,"Export",android.R.drawable.ic_menu_save,()->logsFile(false));
+                action(bar,"Share",android.R.drawable.ic_menu_share,()->logsFile(true));
+                action(bar,"Clear",android.R.drawable.ic_menu_delete,()->{history.clear();logView.setText("");followLogs();});
                 logView=label(String.join("\n",history),13,INK,false);logView.setTextIsSelectable(true);logs.addView(logView);logView.setPadding(0,0,dp(26),dp(48));followLogs();return;
             }
             if(page==5){downloads();return;}
@@ -249,7 +368,22 @@ public class Main extends Activity {
             note(a,"Extended profiles are experimental. Use Files → Check installed drivers first. Follow the specific target boot instructions. Extended backups can be exported. Only load matching platform firmware. SPI writes start at zero.");
             note(a,"Disconnect mains, including neutral. Use a stable isolated 3.3 V supply and 3.3 V UART logic. Connect TX to RX, RX to TX and ground to ground. Use one USB bridge at a time.");
             note(a,"ESP • Auto mode uses DTR/RTS or native USB Serial/JTAG. For manual mode, hold BOOT during reset and release it. Use UART0. C3 and C6 usually use GPIO9 for BOOT.");
-            note(a,"Beken • Use UART1. Start an operation, then briefly connect CEN to ground. Use a Tuya bootloader with the standard 0x11000 application layout.");
+            note(a,"Beken • Use UART1. Start an operation, then briefly connect CEN to ground. Alternatively, briefly disconnect and reconnect module power while the flasher is waiting. Leave the USB adapter connected. Avoid backfeeding through UART. Never interrupt an active transfer. Use a Tuya bootloader with the standard 0x11000 application layout.");
+            pinGuide();
+            LinearLayout drivers=card("Protocol drivers");
+            boolean bundled=Arrays.asList(getAssetsList()).contains("Engine.dmpack");
+            note(drivers,bundled?"Extended drivers included. Run Files → Check installed drivers.":"USB drivers are built in. For extended profiles download the pinned sources and follow the Windows build instructions. Import the generated .dmpack under Files.");
+            if(bundled)add(drivers,"Save included driver pack",MINT,()->{
+                try{
+                    File pack=new File(getCacheDir(),"Darkman-v2026-12-22.1.dmpack");
+                    try(InputStream in=getAssets().open("Engine.dmpack")){
+                        Files.copy(in,pack.toPath(),StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    exportFile(pack);
+                }catch(IOException ex){dialog("Drivers","Cannot export driver pack");}
+            });
+            add(drivers,"Download driver sources",0xff284058,()->browse("https://codeload.github.com/openshwprojects/BK7231GUIFlashTool/zip/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f"));
+            add(drivers,"Driver pack instructions",0xff284058,()->browse("https://github.com/DarkmanPL/Darkman-Flash/tree/v2026-12-22.1#extended-profiles-experimental"));
             LinearLayout b=card("Choose an image");
             note(b,"ESP8266 • UART BIN. ESP32, S2, S3, C3 and C6 • merged factory BIN at 0x0. BK7231N, T and BK7238 • matching Tuya UF2 or OpenBK _UA_ / _QIO_ BIN. QIO bootloader and non-app regions are skipped. Never use an OTA file.");
             note(b,"Use only known, unprotected devices. Confirm the board, flash voltage and image compatibility. Power and wiring must remain stable throughout.");
@@ -261,7 +395,7 @@ public class Main extends Activity {
             note(c,"2. Join the ESPHome Web access point. Open 192.168.4.1 if needed. Select a 2.4 GHz network.");
             note(c,"3. In Home Assistant open Settings → Devices & services → ESPHome. If discovery fails, add the device by IP. Adopt it in ESPHome Device Builder. Configure GPIOs, API encryption and OTA authentication before regular use.");
             add(c,"Open Wi-Fi settings",MINT,()->startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)));
-            LinearLayout d=card("Darkman Flash   /   Alpha");
+            LinearLayout d=card("Darkman Android chip flasher · Beta");
             note(d,"Author: Darkman\nExperimental. UART hardware validation pending. SRAM is nominal, not free heap. External PSRAM may be unknown. No telemetry. Downloads use firmware.esphome.io and GitHub Releases.");
             add(d,"Open source licences",0xff284058,()->{
                 try{dialog("USB serial and ESP RAM loader",new String(stubFile("USB-LICENSE.txt"))+"\n"+new String(stubFile("STUB-LICENSE.txt")));}
@@ -333,7 +467,7 @@ public class Main extends Activity {
         else if(id==2)inspect(uri);
         else if(id==3&&exporting!=null)work("Exporting",()->{
             try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){Files.copy(exporting.toPath(),out);}
-            return "Backup exported";
+            return "File exported";
         });
     }
     void inspect(Uri uri){
@@ -343,7 +477,7 @@ public class Main extends Activity {
         });
     }
     void state(String msg,boolean active){
-        busy=active;if(family!=null)family.setEnabled(!active);status.setText(msg);progress.setIndeterminate(active);
+        busy=active;if(rates!=null)rates.setEnabled(!active);if(family!=null)family.setEnabled(!active);status.setText(msg);progress.setIndeterminate(active);
         if(!active){progress.setProgress(0);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -484,8 +618,23 @@ public class Main extends Activity {
                 Wire wire=new Wire(port);
                 Target t=protocol==0?new Esp(wire):new Beken(wire);
                 t.connect();
+                if(baud!=115200&&!op.equals("Identify")){
+                    if(t instanceof Esp){
+                        ((Esp)t).cmd(0x0f,baud,115200);
+                        Thread.sleep(50);
+                    }else{
+                        wire.send(Target.join(Target.bytes(1,224,252,6,15),Target.words(baud),Target.bytes(100)));
+                        Thread.sleep(50);
+                    }
+                    port.setParameters(baud,8,1,0);
+                    Thread.sleep(120);
+                    wire.pos=wire.end=0;
+                    if(t instanceof Beken)((Beken)t).sync();
+                    else ((Esp)t).cmd(11,0,t.size,65536,4096,256,65535);
+                    event("Transfer · "+baud+" baud");
+                }
                 event("Detected "+Target.model(t.chip)+" · "+Target.capacityText(t.size));
-                runOnUiThread(()->device.setText(t.description()));
+                runOnUiThread(()->device.setText(t.description()+" · "+(op.equals("Identify")?115200:baud)+" baud"));
                 if(op.equals("Identify"))return "Identified. Select an operation.";
                 Firmware fw=null;
                 if(op.equals("Flash")){
@@ -537,6 +686,10 @@ public class Main extends Activity {
             }
             byte[] data=load(getContentResolver().openInputStream(input),32<<20);
             check(data.length>=256,"Empty or truncated firmware");
+            if("file".equals(input.getScheme())){
+                String meta=metadata(new File(input.getPath()));
+                check(meta!=null&&meta.startsWith("ext:"+chip+" 0 "+sha(data)+" "),"Backup profile or digest mismatch");
+            }
             image=new File(dir,safe);Files.write(image.toPath(),data);
         }
         UsbDeviceConnection conn=usb.openDevice(pendingDevice);
@@ -558,7 +711,7 @@ public class Main extends Activity {
                     }
                     storeBackup("ext:"+chip,0,mac,data);
                     if(image!=null&&(chip.endsWith("SPI")||chip.startsWith("BK")))
-                        check(image.length()<=data.length,"Image exceeds the detected capacity");
+                        check(("file".equals(input.getScheme())?image.length()==data.length:image.length()<=data.length),"Image exceeds the detected capacity");
                     if(op.equals("Backup"))return "Read saved. Export it under Files.";
                     event("Re-enter the bootloader if required");
                     runOnUiThread(()->log.setText("Backup saved. Re-enter boot mode if required."));
