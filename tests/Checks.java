@@ -48,12 +48,17 @@ class Checks {
         catch(IOException expected){}
     }
     public static void main(String[] args)throws Exception{
-        Properties p=new Properties();
-        try(InputStream f=Files.newInputStream(Paths.get("app/src/main/assets/starters.properties"))){p.load(f);}
+        List<Catalog> catalog=Catalog.read(new File(".build"),new FileInputStream("app/src/main/assets/firmware.txt"));
+        check(catalog.size()>=66,"Missing firmware");
+        Map<String,Catalog> latest=new LinkedHashMap<>();
+        for(Catalog c:catalog)latest.putIfAbsent(c.title+"/"+c.chip,c);
+        check(latest.size()==18,"Missing target");
+        check(latest.get("ESPHome/esp32").version.equals("26.11.1"),"Numeric release order");
+        check(latest.get("OpenBeken/bk7231n").version.equals("1.18.329"),"OpenBeken order");
         for(String chip:CHIPS){
             boolean bk=chip.startsWith("bk");
-            byte[] d=Files.readAllBytes(Paths.get(".build/"+chip+(bk?".uf2":".bin")));
-            check(p.getProperty(chip).endsWith(sha(d)),"Bad hash");
+            Catalog item=latest.get("ESPHome/"+chip);
+            byte[] d=Files.readAllBytes(Paths.get(".build/history",item.hash));
             Firmware f=parse(chip,bk?2<<20:4<<20,"starter",d);
             check(f.offset==(bk?APP:0),"Bad destination");
             System.out.printf("%s 0x%x %d bytes OK%n",chip,f.offset,f.data.length);
@@ -62,10 +67,8 @@ class Checks {
             if(bk){d[508]=0;reject(chip,d);}
             else{d[chip.equals("esp8266")?24:66000]^=1;reject(chip,d);}
         }
-        List<Catalog> catalog=Catalog.read(new File(".build"),new FileInputStream("app/src/main/assets/starters.properties"),new FileInputStream("app/src/main/assets/releases.txt"));
-        check(catalog.size()==18,"Missing firmware");
-        for(Catalog c:catalog.subList(9,18)){
-            byte[] d=Files.readAllBytes(Paths.get(".build",c.name));
+        for(Catalog c:catalog){
+            byte[] d=Files.readAllBytes(Paths.get(".build/history",c.hash));
             check(sha(d).equals(c.hash),"Release mismatch");
             parse(c.chip,c.chip.startsWith("bk")?2<<20:4<<20,c.name,d);
             System.out.println(c+" OK");

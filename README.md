@@ -20,10 +20,14 @@ Each backup has a row of actions for Restore/Upload, Rename, Export, Share and D
 
 ## Guide and pinouts
 
-Select a module in **Pinouts → Module pinouts**. Tap the image to enlarge it, then pinch to zoom or drag to pan. The app includes 55 offline diagrams. Match the exact board, orientation and revision before wiring. Header names describe connections and do not guarantee that each GPIO is available to applications.
+Select a module in **Pinouts → Module pinouts**. Tap the image to enlarge it, then pinch to zoom or drag to pan. The app includes 55 offline diagrams. The preview and full-screen view use the same content bounds. Chip, flash placement, SRAM and PSRAM below each diagram describe typical hardware. These figures are independent of live device detection. Some board names cover several memory configurations. Match the exact board, orientation and revision before wiring. Header names describe connections and do not guarantee that each GPIO is available to applications.
 
 - 49 board SVGs from [LibreTiny](https://docs.libretiny.eu/boards/), including [WB3S](https://docs.libretiny.eu/boards/wb3s/) and [CB3S](https://docs.libretiny.eu/boards/cb3s/). MIT notice in app/src/main/assets/LIBRETINY-LICENSE.txt.
 - ESP header diagrams based on [Ai-Thinker](https://docs.ai-thinker.com/_media/esp8266/esp8266_series_modules_user_manual_en.pdf), [ESP32-C3 Super Mini](https://www.th3dstudio.com/wp-content/uploads/2024/05/ESP32-C3-SuperMini-datasheet.pdf), [ESP32-C3-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) and [ESP32-S3-DevKitC-1 v1.1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html).
+
+### Memory references
+
+The baseline for module data is the [LibreTiny board catalogue](https://docs.libretiny.eu/boards/). Some profiles report the RAM available to a platform instead of the total physical memory. Check the exact module and suffix. See [Tuya T1-3S](https://developer.tuya.com/en/docs/iot/T1-3S-Module-Datasheet?id=Keesax53r0r2d), [Tuya T1-U-HL](https://developer.tuya.com/en/docs/iot/T1-U-HL-Module-Datasheet?id=Kdfp5j893qwxg), [Realtek RTL8720CM](https://www.realtek.com/Product/Index?cate_id=194&id=3937), [RTL8710BN](https://www.realtek.com/Product/Index?id=625) and the Espressif references above. “In package” means the flash sits inside the chip package. “External SPI” indicates a separate chip on the board or module.
 
 ## Extended profiles (experimental)
 
@@ -49,7 +53,7 @@ The **Guide** links to the [driver source archive](https://codeload.github.com/o
 
 ## Offline firmware
 
-Open **Flash → Manage offline firmware**. Select individual images or the entire catalogue. **Download to app** keeps verified images in private storage. **Save to app + choose folder** also writes user-visible copies through the Android folder picker. Select an existing saved item again to export it without downloading it again. Earlier ESPHome cache entries with matching hashes remain usable.
+Open **Flash → Manage offline firmware**. Each project and target defaults to its newest compatible release in the bundled catalogue. Tap the version to select a previous build. Selecting a version also ticks the target. Select all targets to download one chosen version for each. The list is a verified snapshot and does not poll upstream servers at launch. **Download to app** keeps verified images in private storage. **Save to app + choose folder** also writes user-visible copies through the Android folder picker. Select an existing saved item again to export it without downloading it again. Under **Saved on this phone**, use **Delete** next to one version to remove that download. This does not delete exported files or device backups. Earlier ESPHome cache entries with matching hashes remain usable.
 
 The catalogue lists available versions of [ESPHome Web](https://github.com/esphome/firmware), [Tasmota](https://github.com/arendst/Tasmota) and [OpenBeken](https://github.com/openshwprojects/OpenBK7231T_App) before download.
 
@@ -90,17 +94,28 @@ Use **Files → Inspect pins** on a saved backup or **Pinouts → Open backup or
 
 Run `./engine/prepare.ps1 -Jdk $env:JAVA_HOME` to prepare the ARM64 bridge and .NET runtime before opening the project in Android Studio with JDK 17+, Android platform 35 and Build Tools 35.0.0. The Gradle project uses AGP 8.9.2 and Gradle 8.11.1. Run `gradlew.bat :app:assembleDebug` on Windows.
 
-For the standalone Windows build set JAVA_HOME and ANDROID_HOME in PowerShell 7. Run `./test.ps1` to validate all 18 fixtures and exercise parsers, reset sequences and simulated UART exchanges. Run `./build.ps1` to compile with javac, aapt2 and D8, align and test-sign the APK and verify the package. Local tool directories under .build are selected when available. Hardware validation of automatic reset and writing is pending.
+For the standalone Windows build set JAVA_HOME and ANDROID_HOME in PowerShell 7. Run `./test.ps1` to validate all catalogue images and exercise parsers, reset sequences and simulated UART exchanges. Run `./build.ps1` to compile with javac, aapt2 and D8, align and test-sign the APK and verify the package. Local tool directories under .build are selected when available. Hardware validation of automatic reset and writing is pending.
 
 ## Releases
 
 After reviewing the build and source, commit the source and push a matching vYYYY-MM-DD.N tag, incrementing N for each release on the same date. Run `./publish.ps1 -Repository owner/repository` from that clean checkout with an authenticated GitHub CLI. Only the public APK and checksum are attached to the release. Keep the signing key private. Use a permanent release key before stable distribution.
 
+## Driver sources and authors
+
+| Component | Origin and credit |
+| --- | --- |
+| Android USB UART transport, including CH34x, CP210x and CDC ACM | [Mik3y and usb-serial-for-android contributors](https://github.com/mik3y/usb-serial-for-android/graphs/contributors) |
+| ESP flash stubs | [Espressif Systems and esp-flasher-stub contributors](https://github.com/espressif/esp-flasher-stub), with protocol reference from [esptool](https://github.com/espressif/esptool) |
+| All extended UART profiles, Beken SPI and generic CH341A SPI profiles | [BK7231GUIFlashTool](https://github.com/openshwprojects/BK7231GUIFlashTool), by openshwprojects, divadiow, NonPIayerCharacter and [other contributors](https://github.com/openshwprojects/BK7231GUIFlashTool/graphs/contributors). See the [original flash drivers](https://github.com/openshwprojects/BK7231GUIFlashTool/tree/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f/BK7231Flasher/Flashers) and [loader files](https://github.com/openshwprojects/BK7231GUIFlashTool/tree/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f/BK7231Flasher/Floaders). Loader binaries retain their respective authorship. |
+| Android interface, USB integration, JNI bridge and catalogue | Darkman, with AI-assisted development |
+
+The [driver project file](engine/Engine.csproj) lists the selected sources, resources and exclusions. These credits describe provenance and do not imply endorsement or a new licence.
+
 ## Components and references
 
 - [BK7231GUIFlashTool](https://github.com/openshwprojects/BK7231GUIFlashTool) supplies protocol sources and loaders for the optional local pack. The referenced upstream release and the pinned build revision are distinct. See `engine/pack.ps1` for the exact revision.
 - [.NET runtime](https://github.com/dotnet/runtime) provides the managed driver runtime. Its license and third-party notices ship in the APK. [Zig](https://ziglang.org/) compiles the JNI bridge.
-- [resvg-js](https://github.com/thx/resvg-js) renders the bundled PNGs during development. Run `node tools/render-pinouts.cjs` with that package installed after changing SVG sources. The app uses the checked-in catalogue and images offline.
+- [resvg-js](https://github.com/thx/resvg-js) renders the bundled PNGs during development. Run `node tools/render-pinouts.cjs` with that package installed after changing SVG sources, then run `java tests/CheckPinouts.java --bounds` to update the display bounds. The app uses the checked-in catalogue and images offline.
 
 - [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android/tree/18be5076eac9609e05fc6f8eb8364c4c97a34695), MIT. Vendored Java sources with AndroidX IntDef and debug build flag references removed. Licence in app/src/main/assets/USB-LICENSE.txt.
 - [Espressif flasher stub](https://github.com/espressif/esp-flasher-stub), MIT option. Six JSON RAM loaders from esptool. Licence in app/src/main/assets/STUB-LICENSE.txt.

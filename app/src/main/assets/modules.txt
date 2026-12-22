@@ -1,0 +1,55 @@
+AFW121T|RTL8710BX|1 MiB · SPI · package not confirmed|256 KiB|None specified
+BW12|RTL8710BX|2 MiB · SPI · package not confirmed|256 KiB|None specified
+BW15|RTL8720CF|2 MiB · in package|256 KiB|None specified
+CB1S|BK7231N|2 MiB · in package|256 KiB|None specified
+CB2L|BK7231N|2 MiB · in package|256 KiB|None specified
+CB2S|BK7231N|2 MiB · in package|256 KiB|None specified
+CB3L|BK7231N|2 MiB · in package|256 KiB|None specified
+CB3S|BK7231N|2 MiB · in package|256 KiB|None specified
+CB3SE|BK7231N|2 MiB · in package|256 KiB|None specified
+CBLC5|BK7231N|2 MiB · in package|256 KiB|None specified
+CBU|BK7231N|2 MiB · in package|256 KiB|None specified
+CR3L|RTL8720CM|4 MiB · external SPI|256 KiB|4 MiB · in package
+ESP-01-01S|ESP8266EX|512 KiB or 1 MiB · external SPI|160 KiB|None
+ESP-12|ESP8266EX|Typically 4 MiB · external SPI|160 KiB|None
+ESP-12E-F|ESP8266EX|Typically 4 MiB · external SPI|160 KiB|None
+ESP32-C3 SUPER MINI|ESP32-C3FH4 (typical)|4 MiB · in package on FH4|400 KiB|None
+ESP32-C3-DEVKITM-1|ESP32-C3 · MINI-1 / MINI-1U|4 MiB · in package|400 KiB|None
+ESP32-S3-DEVKITC-1 V1.1|ESP32-S3 · WROOM-1 / 1U / 2|8, 16 or 32 MiB · varies by module|512 KiB|None, 2, 8 or 16 MiB · check suffix
+LN-02|LN882HK|2 MiB · in package|295 KiB|None specified
+LN-CB3S-V1.0|LN882HK|2 MiB · in package|295 KiB|None specified
+LSC-LMA35-T|BK7231T|2 MiB · in package|256 KiB|None specified
+LSC-LMA35|BK7231N|2 MiB · in package|256 KiB|None specified
+T1-2S|Tuya T1 / BK7238|2 MiB · in package|288 KiB|None specified
+T1-3S|Tuya T1 / BK7238|2 MiB · in package|288 KiB|None specified
+T1-M|Tuya T1 / BK7238|2 MiB · in package|288 KiB|None specified
+T1-U|Tuya T1 / BK7238|1 or 2 MiB · built in (HL: 2 MiB)|288 KiB|None specified
+T102-V1.1|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+T103-V1.0|RTL8710BX|2 MiB · SPI · package not confirmed|256 KiB|None specified
+T112-V1.1|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+WA2|BK7231Q|2 MiB · in package|256 KiB|None specified
+WB02A|LN882HK|2 MiB · in package|295 KiB|None specified
+WB1S|BK7231T|2 MiB · in package|256 KiB|None specified
+WB2L-M1|BK7231N|2 MiB · in package|256 KiB|None specified
+WB2L|BK7231T|2 MiB · in package|256 KiB|None specified
+WB2S|BK7231T|2 MiB · in package|256 KiB|None specified
+WB3L|BK7231T|2 MiB · in package|256 KiB|None specified
+WB3S|BK7231T|2 MiB · in package|256 KiB|None specified
+WBLC5|BK7231T|2 MiB · in package|256 KiB|None specified
+WBR1|RTL8720CF|2 MiB · in package|256 KiB|None specified
+WBR3|RTL8720CF|2 MiB · in package|256 KiB|None specified
+WBRU|RTL8720CF|2 MiB · in package|256 KiB|None specified
+WL2H-U|LN882HK|2 MiB · in package|295 KiB|None specified
+WL2S|LN882HK|2 MiB · in package|295 KiB|None specified
+WR1|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+WR1E|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+WR2|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+WR2E|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+WR2L|RTL8710BX|2 MiB · SPI · package not confirmed|256 KiB|None specified
+WR2LE|RTL8710BX|2 MiB · SPI · package not confirmed|256 KiB|None specified
+WR3|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+WR3E|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+WR3L|RTL8710BX|2 MiB · SPI · package not confirmed|256 KiB|None specified
+WR3LE|RTL8710BX|2 MiB · SPI · package not confirmed|256 KiB|None specified
+WR3N|RTL8710BN|2 MiB · external SPI|256 KiB|None specified
+XH-WB3S|BK7238|2 MiB · in package|256 KiB|None specified

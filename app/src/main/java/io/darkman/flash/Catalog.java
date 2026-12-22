@@ -33,26 +33,31 @@ final class Catalog {
         }finally{temp.delete();}
         return d;
     }
-    static List<Catalog> read(File dir,InputStream starters,InputStream releases)throws IOException{
+    static List<Catalog> read(File dir,InputStream manifest)throws IOException{
         ArrayList<Catalog> entries=new ArrayList<>();
-        Properties props=new Properties();
-        try(InputStream f=starters){props.load(f);}
-        for(String id:CHIPS){
-            String[] spec=props.getProperty(id).split(" ");
-            entries.add(new Catalog(dir,id,"ESPHome",spec[0].split("/")[0],"https://firmware.esphome.io/esphome-web/"+spec[0],spec[1]));
-        }
-        try(BufferedReader br=new BufferedReader(new InputStreamReader(releases,"UTF-8"))){
+        HashSet<String> unique=new HashSet<>();
+        try(BufferedReader br=new BufferedReader(new InputStreamReader(manifest,"UTF-8"))){
             for(String line;(line=br.readLine())!=null;){
                 if(line.trim().isEmpty())continue;
-                String[] pair=line.split(" "),parts=pair[0].split("/");
-                String name=parts[parts.length-1],version=parts[parts.length-2];
-                boolean bk=name.startsWith("OpenBK");
-                String id=bk?name.split("_")[0].substring(4).toLowerCase(Locale.ROOT):
-                    name.equals("tasmota.bin")?"esp8266":name.split("\\.")[0].replace("tasmota","esp");
-                check(idx(id)>=0&&pair[1].matches("[a-f0-9]{64}"),"Invalid release entry");
-                entries.add(new Catalog(dir,id,bk?"OpenBeken":"Tasmota",version,pair[0],pair[1]));
+                String[] x=line.split(" ");
+                check(x.length==5&&idx(x[2])>=0&&x[1].matches("v?[0-9.]+")&&x[4].matches("[a-f0-9]{64}"),"Invalid release entry");
+                String repo=x[0].equals("ESPHome")?"esphome/firmware":x[0].equals("Tasmota")?"arendst/Tasmota":x[0].equals("OpenBeken")?"openshwprojects/OpenBK7231T_App":null;
+                check(repo!=null&&(x[3].startsWith("https://github.com/"+repo+"/releases/download/"+x[1]+"/")||
+                    (x[0].equals("ESPHome")&&x[3].startsWith("https://firmware.esphome.io/esphome-web/"+x[1]+"/"))),"Invalid source");
+                check(unique.add(x[0]+"/"+x[1]+"/"+x[2]),"Duplicate firmware");
+                entries.add(new Catalog(dir,x[2],x[0],x[1],x[3],x[4]));
             }
         }
+        // Keep versions newest first even when the maintainer appends older rows.
+        entries.sort((a,b)->{
+            if(!a.title.equals(b.title))return a.title.compareTo(b.title);
+            String[] v=a.version.replace("v","").split("\\."),w=b.version.replace("v","").split("\\.");
+            for(int i=0;i<Math.min(v.length,w.length);i++){
+                int delta=Integer.compare(Integer.parseInt(w[i]),Integer.parseInt(v[i]));
+                if(delta!=0)return delta;
+            }
+            return Integer.compare(w.length,v.length);
+        });
         return entries;
     }
 }

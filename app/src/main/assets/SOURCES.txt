@@ -4,16 +4,22 @@ Author — Darkman
 Developed as needed with the help of AI tools. The app has not been fully tested. Feedback, bug reports and fixes are welcome.
 https://github.com/DarkmanPL/Darkman-Android-chip-flasher
 
-BK7231GUIFlashTool by openshwprojects and contributors
+Extended UART profiles, Beken SPI and generic CH341A SPI
+BK7231GUIFlashTool by openshwprojects, divadiow, NonPIayerCharacter and other contributors
+https://github.com/openshwprojects/BK7231GUIFlashTool/graphs/contributors
+Original drivers
+https://github.com/openshwprojects/BK7231GUIFlashTool/tree/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f/BK7231Flasher/Flashers
+Upstream loader binaries retain their respective authorship
+https://github.com/openshwprojects/BK7231GUIFlashTool/tree/e73f0d02ec8c507c05b66a4525dda022b3bdaf9f/BK7231Flasher/Floaders
 https://github.com/openshwprojects/BK7231GUIFlashTool
 https://github.com/openshwprojects/BK7231GUIFlashTool/releases/tag/v396
 Reference for flashing workflows and Tuya pin naming. The optional protocol pack compiles upstream drivers and RAM loaders from the revision pinned in engine/pack.ps1. The linked release illustrates the upstream project. The Android UI, USB bridge and readable pin inspector are separate implementations. No blanket redistribution licence was identified for the upstream project. Its code and loaders are excluded from the public APK.
 
-USB transport
+USB transport by mik3y and usb-serial-for-android contributors
 https://github.com/mik3y/usb-serial-for-android
 Modified Java sources, MIT. See USB serial.
 
-Espressif RAM loaders
+ESP RAM loaders by Espressif Systems and contributors
 https://github.com/espressif/esp-flasher-stub
 https://github.com/espressif/esptool
 Stub binaries under the MIT option. See Espressif RAM loaders.

@@ -86,7 +86,7 @@ public class Main extends Activity {
     }
     public void onCreate(Bundle b){
         super.onCreate(b);
-        try{catalog=Catalog.read(getFilesDir(),getAssets().open("starters.properties"),getAssets().open("releases.txt"));}
+        try{catalog=Catalog.read(getFilesDir(),getAssets().open("firmware.txt"));}
         catch(IOException e){event("Firmware catalogue unavailable");}
         usb=getSystemService(UsbManager.class);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,new IntentFilter(permission),RECEIVER_NOT_EXPORTED);
@@ -247,6 +247,19 @@ public class Main extends Activity {
         LinearLayout group=card("Module pinouts");
         try{
             String[] lines=new String(stubFile("pinouts.txt"),java.nio.charset.StandardCharsets.UTF_8).trim().split("\\r?\\n");
+            Map<String,int[]> viewports=new HashMap<>();
+            for(String line:new String(stubFile("viewports.txt"),java.nio.charset.StandardCharsets.UTF_8).split("\\r?\\n")){
+                String[] pair=line.split("\\|"),values=pair[1].split(",");
+                int[] bounds=new int[4];
+                for(int i=0;i<4;i++)bounds[i]=Integer.parseInt(values[i]);
+                viewports.put(pair[0],bounds);
+            }
+            Map<String,String> specs=new HashMap<>();
+            for(String line:new String(stubFile("modules.txt"),java.nio.charset.StandardCharsets.UTF_8).split("\\r?\\n")){
+                String[] m=line.split("\\|");
+                if(m.length!=5)throw new IOException();
+                specs.put(m[0],"Chip    "+m[1]+"\nFlash    "+m[2]+"\nSRAM    "+m[3]+"\nPSRAM    "+m[4]);
+            }
             String[] names=new String[lines.length],files=new String[lines.length];
             for(int i=0;i<lines.length;i++){
                 String[] pair=lines[i].split("\\|");
@@ -258,17 +271,22 @@ public class Main extends Activity {
             ImageView image=new ImageView(this);
             image.setAdjustViewBounds(true);
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            image.setMaxHeight(dp(350));
+            image.setMinimumWidth(dp(1));
             group.addView(image,-1,-2);
+            TextView details=label("",15,INK,false);
+            details.setTextIsSelectable(true);group.addView(details);
+            note(group,"Typical specifications, not live readings. Check the module suffix and board revision.");
             java.util.function.IntConsumer display=i->{
-                board=names[i];
+                board=names[i];details.setText(specs.get(board));
                 select.setText(board+"   ▼");
                 image.setContentDescription(board+" pinout. Tap to enlarge");
                 try(InputStream in=getAssets().open(files[i])){
                     Bitmap bitmap=BitmapFactory.decodeStream(in);
                     if(bitmap==null)throw new IOException();
-                    image.setImageBitmap(bitmap);
-                    image.setOnClickListener(v->enlarge(bitmap));
+                    int[] b=viewports.get(board);
+                    Bitmap fitted=b==null?bitmap:Bitmap.createBitmap(bitmap,b[0],b[1],b[2],b[3]);
+                    image.setImageBitmap(fitted);
+                    image.setOnClickListener(v->enlarge(fitted));
                 }catch(IOException ex){
                     image.setImageDrawable(null);image.setOnClickListener(null);
                     dialog("Pinout unavailable",board);
@@ -440,7 +458,7 @@ public class Main extends Activity {
             note(b,"ESP8266 • UART BIN. ESP32, S2, S3, C3 and C6 • merged factory BIN at 0x0. BK7231N, T and BK7238 • matching Tuya UF2 or OpenBK _UA_ / _QIO_ BIN. QIO bootloader and non-app regions are skipped. Never use an OTA file.");
             note(b,"Use only known, unprotected devices. Confirm the board, flash voltage and image compatibility. Power and wiring must remain stable throughout.");
             LinearLayout cache=card("Offline library");
-            note(cache,"Choose ESPHome, Tasmota or OpenBeken. Downloads stay in private storage and can also be saved to a folder.");
+            note(cache,"Choose a target and version for ESPHome, Tasmota or OpenBeken. The newest compatible catalogue entry is selected by default. Delete removes only the selected app copy.");
             add(cache,"Manage offline firmware",0xff284058,()->show(5));
             LinearLayout c=card("Set up ESPHome");
             note(c,"1. Install the starter and reset into normal boot. Use a trusted network during setup.");
@@ -449,7 +467,7 @@ public class Main extends Activity {
             add(c,"Open Wi-Fi settings",MINT,()->startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)));
             LinearLayout d=card("Darkman Android chip flasher");
             note(d,"Author: Darkman\nDeveloped as needed with AI tools. Not fully tested. Feedback and fixes are welcome. SRAM is nominal, not free heap. External PSRAM may be unknown. No telemetry. Downloads use firmware.esphome.io and GitHub Releases.");
-            note(d,"Extended drivers use BK7231GUIFlashTool. See the project guide and licenses for sources and limitations.");
+            note(d,"Extended profiles use BK7231GUIFlashTool by openshwprojects, divadiow, NonPIayerCharacter and other contributors. See the project guide and licenses for sources and limitations.");
             add(d,"Project guide and feedback",0xff284058,()->browse("https://github.com/DarkmanPL/Darkman-Android-chip-flasher"));
             add(d,"BK7231GUIFlashTool",0xff284058,()->browse("https://github.com/openshwprojects/BK7231GUIFlashTool/releases/tag/v396"));
             add(d,"Open source licenses",0xff284058,()->{
@@ -577,29 +595,68 @@ public class Main extends Activity {
     }
     byte[] stubFile(String name)throws IOException{return load(getAssets().open(name),1<<20);}
     final List<Catalog> batch=new ArrayList<>();
+    void removeDownload(Catalog entry){
+        new AlertDialog.Builder(this).setTitle("Delete downloaded firmware?")
+            .setMessage(entry+"\nOnly this app's copy will be removed. Backups and exported files are unaffected.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,id)->{
+                if(!entry.file.delete()){dialog("Delete failed","Could not remove the downloaded file.");return;}
+                if(selected!=null&&selected.file.equals(entry.file))selected=null;
+                batch.remove(entry);
+                event("Removed · "+entry);show(5);
+            }).show();
+    }
     void downloads(){
         LinearLayout c=card("Offline firmware");
-        note(c,"Select images below. The private library is available on Flash. Choose a folder to save visible copies as well.");
+        note(c,"Each target starts with the latest release in this catalogue. Tap its version to select an earlier image. Only compatible image formats are listed.");
+        Map<String,List<Catalog>> groups=new LinkedHashMap<>();
+        for(Catalog item:catalog)groups.computeIfAbsent(item.title+"/"+item.chip,k->new ArrayList<>()).add(item);
         List<CheckBox> boxes=new ArrayList<>();
         Runnable collect=()->{
             batch.clear();
-            for(int i=0;i<boxes.size();i++)if(boxes.get(i).isChecked())batch.add(catalog.get(i));
+            for(CheckBox box:boxes)if(box.isChecked())batch.add((Catalog)box.getTag());
         };
         add(c,"Download to app",MINT,()->{collect.run();downloadBatch(null);});
         add(c,"Save to app + choose folder",0xff284058,()->{
             collect.run();if(batch.isEmpty()){dialog("Select firmware","Tick at least one image.");return;}
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),6);
         });
-        CheckBox all=new CheckBox(this);all.setText("Select all");c.addView(all);
+        CheckBox all=new CheckBox(this);all.setText("Select all targets");c.addView(all);
         all.setOnCheckedChangeListener((v,on)->{for(CheckBox b:boxes)b.setChecked(on);});
+        LinearLayout saved=null;
+        for(Catalog item:catalog)if(item.file.isFile()){
+            if(saved==null)saved=card("Saved on this phone");
+            LinearLayout row=row();saved.addView(row,-1,-2);
+            stretch(row,label(item.toString(),14,MINT,true));
+            row.addView(button("Delete",RED,()->removeDownload(item)));
+        }
         String title="";
-        for(Catalog image:catalog){
-            if(!title.equals(image.title)){
-                title=image.title;c=card(title+"  "+image.version);
+        for(List<Catalog> versions:groups.values()){
+            Catalog latest=versions.get(0);
+            if(!title.equals(latest.title)){title=latest.title;c=card(title);}
+            LinearLayout row=row();c.addView(row,-1,-2);
+            CheckBox box=new CheckBox(this);boxes.add(box);box.setTag(latest);
+            box.setText(Target.model(latest.chip));box.setTextColor(INK);stretch(row,box);
+            String[] options=new String[versions.size()];
+            for(int i=0;i<options.length;i++){
+                Catalog entry=versions.get(i);
+                options[i]=entry.version+(i==0?" · Latest":"")+(entry.file.isFile()?" · Saved":"");
             }
-            CheckBox b=new CheckBox(this);boxes.add(b);
-            b.setText(Target.model(image.chip)+(image.file.exists()?"  ·  Saved":""));
-            b.setTextColor(image.file.exists()?MINT:INK);c.addView(b);
+            TextView select=button("",0xff284058,()->{});
+            select.setTextSize(13);stretch(row,select);
+            java.util.function.IntConsumer render=index->{
+                Catalog item=versions.get(index);
+                box.setTag(item);
+                select.setText(options[index]+"  ▼");
+                select.setTextColor(item.file.isFile()?MINT:INK);
+            };
+            render.accept(0);
+            select.setOnClickListener(v->{
+                if(busy)return;
+                new AlertDialog.Builder(this).setTitle(latest.title+" · "+Target.model(latest.chip))
+                    .setSingleChoiceItems(options,versions.indexOf(box.getTag()),(d,i)->{
+                        render.accept(i);box.setChecked(true);d.dismiss();
+                    }).setNegativeButton("Cancel",null).show();
+            });
         }
     }
     void downloadBatch(Uri tree){
